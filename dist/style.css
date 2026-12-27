@@ -376,10 +376,17 @@ footer button:last-child:hover svg{transform:translateX(3px)}
 .no-hits{text-align:center}
 .no-hits::before{content:"";display:block;width:64px;height:64px;margin:14px auto 16px;background:url("collapse.svg") center/contain no-repeat}
 
-.month .period{display:flex;justify-content:center;align-items:center;gap:2px}
-.period select{appearance:none;border:none;padding:0 4px;font:inherit;font-variant-numeric:tabular-nums;text-align:center;text-align-last:center;color:inherit;background:transparent;border-radius:var(--radius-sm);cursor:pointer;min-height:38px;transition:background-color var(--t120)}
-.period select:hover,.period select:focus-visible,.grid .multiple[aria-expanded=true]:not(.chosen){background:var(--tint)}
-.period option{background:var(--white);color:var(--ink)}
+.month .period{display:flex;justify-content:center;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+.period-part{position:relative}
+.period>span+.period-part{margin-left:5px}
+.period [data-period]{font:inherit;padding:0 5px;min-height:36px;min-width:30px}
+.period [data-period][aria-expanded=true],.grid .multiple[aria-expanded=true]:not(.chosen){background:var(--tint)}
+.period-menu{--row:36px;position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:calc(100% + 5px);width:78px;max-height:calc(5 * var(--row) + 14px);padding:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--white);border:7px solid var(--white);border-radius:var(--radius-lg);box-shadow:0 0 0 1px var(--line),0 6px 26px #302e291c,0 1px 4px #302e2908}
+.period-menu::-webkit-scrollbar{display:none}
+[data-period=year]+.period-menu{width:92px}
+.period-menu button{font:inherit;font-weight:400;height:var(--row);width:100%;padding:0}
+.period-menu button[aria-selected=true]{color:var(--gold);font-weight:600;background:color-mix(in srgb,var(--gold) 10%,var(--white))}
+.period-menu button:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
 .grid .multiple{position:relative}
 .grid .multiple:after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:3px;height:3px;background:currentColor;border-radius:50%}
 dialog[data-panel=calendar]:has(.day-fold){overflow-anchor:none;scrollbar-width:none}
@@ -391,8 +398,8 @@ dialog[data-panel=calendar]:has(.day-fold)::-webkit-scrollbar{display:none}
 .day-list{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .day-list .row{width:100%;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;min-height:38px}
 .day-list .row.active{color:var(--gold)}
-@media(pointer:coarse){.period select,.day-list .row{min-height:44px}.grid .multiple:after{bottom:5px}}
-@media(max-width:340px){.bar.month{gap:0}.period select{padding:0 2px}}
+@media(pointer:coarse){.period-menu{--row:44px}.period [data-period],.day-list .row{min-height:44px}.grid .multiple:after{bottom:5px}}
+@media(max-width:340px){.bar.month{gap:0}.period [data-period]{padding:0 2px}}
 .day-list .row span{white-space:normal;overflow-wrap:anywhere}
 .illustration{margin:1.45em 0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:.45em}
 .photo-open{display:block;cursor:zoom-in;max-width:100%;padding:0;border-radius:var(--radius-xs);font:inherit}

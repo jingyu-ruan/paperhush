@@ -378,15 +378,12 @@ function calendar(dir=0){
   if(!entries.has(d.date))entries.set(d.date,[])
   entries.get(d.date).push(d)
  }
- const select=(name,label,value,first,last)=>{
-  let html='<select data-period="'+name+'" aria-label="'+label+'">'
-  for(let i=first;i<=last;i++)html+='<option value="'+i+'"'+(i===value?' selected':'')+'>'+i+' '+label+'</option>'
-  return html+'</select>'
- }
+ const select=(name,label,value,first,last)=>
+  '<div class="period-part"><button data-period="'+name+'" data-first="'+first+'" data-last="'+last+'" aria-label="'+value+label+'" aria-haspopup="listbox" aria-expanded="false">'+value+'</button></div><span>'+label+'</span>'
  const prev=m===1?monthKey(y-1,12):monthKey(y,m-1)
  const next=m===12?monthKey(y+1,1):monthKey(y,m+1)
  let h='<div class="bar month">'+(prev<'1000-01'?'<span></span>':icon('month:'+prev,'ChevronLeft','上月'))+
-  '<div class="period">'+select('year','年',y,Math.max(1000,Math.min(...years)-1),Math.min(9999,Math.max(...years)+1))+select('month','月',m,1,12)+'</div>'+
+  '<div class="period">'+select('year','年',y,Math.max(1000,Math.min(...years)-10),Math.min(9999,Math.max(...years)+10))+select('month','月',m,1,12)+'</div>'+
   (next>'9999-12'?'<span></span>':icon('month:'+next,'ChevronRight','下月'))+'</div>'
  h+='<div class="grid">'+[...'一二三四五六日'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7)
  for(let k=1;k<=new Date(y,m,0).getDate();k++){
@@ -416,12 +413,73 @@ function toggleDay(date,source){
  fold.toggleAttribute('inert',!opening)
  fold.toggleAttribute('data-open',opening)
 }
-box.addEventListener('change',e=>{
- const part=e.target.dataset.period
- if(!part)return
+function closePeriod(focus=false){
+ const menu=box.querySelector('.period-menu')
+ if(!menu)return
+ const trigger=menu.previousElementSibling
+ trigger.setAttribute('aria-expanded','false')
+ menu.remove()
+ if(focus)trigger.focus({preventScroll:true})
+}
+function openPeriod(trigger){
+ const isOpen=trigger.getAttribute('aria-expanded')==='true'
+ closePeriod()
+ if(isOpen)return
+ const menu=document.createElement('div')
+ menu.className='period-menu'
+ menu.setAttribute('role','listbox')
+ menu.setAttribute('aria-label',trigger.dataset.period==='year'?'年份':'月份')
+ for(let n=+trigger.dataset.first;n<=+trigger.dataset.last;n++){
+  const option=document.createElement('button')
+  option.setAttribute('role','option')
+  option.setAttribute('aria-selected',String(n===+trigger.textContent))
+  option.tabIndex=-1
+  option.textContent=n
+  menu.append(option)
+ }
+ trigger.setAttribute('aria-expanded','true')
+ trigger.after(menu)
+ const pick=menu.querySelector('[aria-selected=true]')
+ const room=box.getBoundingClientRect().bottom-trigger.getBoundingClientRect().bottom-14
+ if(pick.offsetHeight){
+  const count=Math.min(5,Math.max(1,Math.floor((room-14)/pick.offsetHeight)))
+  menu.style.maxHeight=(count*pick.offsetHeight+14)+'px'
+ }
+ menu.scrollTop=pick.offsetTop+(pick.offsetHeight-menu.clientHeight)/2
+ pick.focus({preventScroll:true})
+}
+box.addEventListener('click',e=>{
+ const trigger=e.target.closest('[data-period]')
+ if(trigger){openPeriod(trigger);return}
+ const opt=e.target.closest('.period-menu [role=option]')
+ if(!opt){closePeriod();return}
+ const part=opt.parentElement.previousElementSibling.dataset.period
  const [y,m]=month.split('-').map(Number)
- calendarStep(part==='year'?monthKey(+e.target.value,m):monthKey(y,+e.target.value))
+ const next=part==='year'?monthKey(+opt.textContent,m):monthKey(y,+opt.textContent)
+ closePeriod()
+ if(next!==month)calendarStep(next)
  box.querySelector('[data-period="'+part+'"]').focus({preventScroll:true})
+})
+box.addEventListener('keydown',e=>{
+ const menu=box.querySelector('.period-menu')
+ if(!menu){
+  if(e.target.dataset.period&&['ArrowDown','ArrowUp'].includes(e.key)){
+   e.preventDefault();openPeriod(e.target)
+  }
+  return
+ }
+ if(e.key==='Tab'){closePeriod(true);return}
+ if(!['Escape','ArrowDown','ArrowUp','Home','End'].includes(e.key))return
+ e.preventDefault();e.stopPropagation()
+ if(e.key==='Escape'){closePeriod(true);return}
+ const target=e.key==='Home'?menu.firstElementChild:e.key==='End'?menu.lastElementChild:
+  e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling
+ if(target&&menu.contains(target)){
+  target.focus({preventScroll:true})
+  const top=target.offsetTop
+  if(top<menu.scrollTop)menu.scrollTop=top
+  else if(top+target.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=top+target.offsetHeight-menu.clientHeight
+ }
 })
 function toggleMobileOff(){if(mobile.matches)toggle(false)}
 function syncSide(){
