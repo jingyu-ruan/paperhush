@@ -398,8 +398,23 @@ function calendar(dir=0){
   }else h+=items.length?btn('read:'+items[0].i,k,cls,items[0].title):'<small class="'+today+'">'+k+'</small>'
  }
  const choices=entries.get(dayList)
- const list=choices?.length>1?'<div class="day-list">'+choices.map(d=>btn('read:'+d.i,'<span>'+esc(d.title)+'</span>','row'+(d===cur?' active':''),d.title)).join('')+'</div>':''
+ if(!choices||choices.length<2)dayList=''
+ const list='<div class="day-fold"'+(dayList?' data-open':' inert')+'><div>'+(dayList?dayRows(choices):'')+'</div></div>'
  dialog('日历',h+'</div>'+list+anniversaryRows(docs,now),dir)
+}
+function dayRows(items){
+ return '<div class="day-list">'+items.map(d=>btn('read:'+d.i,'<span>'+esc(d.title)+'</span>','row'+(d===cur?' active':''),d.title)).join('')+'</div>'
+}
+function toggleDay(date,source){
+ const fold=box.querySelector('.day-fold')
+ if(!fold||source.closest('[inert]'))return
+ const opening=dayList!==date
+ dayList=opening?date:''
+ for(const b of box.querySelectorAll('.grid:not([inert]) .multiple'))b.setAttribute('aria-expanded',String(opening&&b===source))
+ if(opening)fold.firstElementChild.innerHTML=dayRows(docs.filter(d=>!d.tab&&d.date===date))
+ // Keep the month grid mounted. Scrolling while the fold grows would move the tapped date.
+ fold.toggleAttribute('inert',!opening)
+ fold.toggleAttribute('data-open',opening)
 }
 box.addEventListener('change',e=>{
  const part=e.target.dataset.period
@@ -488,10 +503,7 @@ function action(act,source,hover=false){
  case 'nextMatch':stepMatch(1);break
  case 'previousMatch':stepMatch(-1);break
  case 'clearMatches':clearMatches();break
- case 'day':
-  dayList=dayList===v?'':v;calendar()
-  if(dayList)box.querySelector('.day-list')?.scrollIntoView({block:'nearest'})
-  break
+ case 'day':toggleDay(v,source);break
  case 'month':calendarStep(v);box.querySelector('[aria-label="'+source.getAttribute('aria-label')+'"]')?.focus({preventScroll:true});break
  case 'autoLeading':prefs.autoLeading=!prefs.autoLeading;apply();settleReading(anchor);refreshSettings();break
  case 'theme':prefs.bg=0

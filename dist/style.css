@@ -382,6 +382,12 @@ footer button:last-child:hover svg{transform:translateX(3px)}
 .period option{background:var(--white);color:var(--ink)}
 .grid .multiple{position:relative}
 .grid .multiple:after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:3px;height:3px;background:currentColor;border-radius:50%}
+dialog[data-panel=calendar]:has(.day-fold){overflow-anchor:none;scrollbar-width:none}
+dialog[data-panel=calendar]:has(.day-fold)::-webkit-scrollbar{display:none}
+.day-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--t220) var(--ease),opacity var(--t120)}
+.day-fold>div{min-height:0;overflow:hidden}
+.day-fold[data-open]{grid-template-rows:1fr;opacity:1}
+@media(prefers-reduced-motion:reduce){.day-fold{transition:none}}
 .day-list{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .day-list .row{width:100%;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;min-height:38px}
 .day-list .row.active{color:var(--gold)}
