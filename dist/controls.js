@@ -141,7 +141,7 @@ function preview(link){
  clearTimeout(hideTimer);noteLink=link
  note.innerHTML=target.innerHTML
  note.querySelectorAll('[href^="#ref-"]').forEach(a=>a.remove())
- note.append(btn('gotoNote','查看脚注'))
+ note.insertAdjacentHTML('beforeend',btn('gotoNote','查看脚注'))
  note.hidden=false
  const r=link.getBoundingClientRect()
  note.style.left=Math.max(10,Math.min(innerWidth-note.offsetWidth-10,r.left-20))+'px'
