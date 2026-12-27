@@ -49,7 +49,9 @@ blockquote{margin:1.5em 0;padding:0 0 0 1em;color:var(--mute);font-size:.94em;bo
 pre,.table{overflow:auto;font-size:.88em}
 pre,code,th{background:var(--tint);border-radius:var(--radius-xs);padding:.16em .3em}
 pre{padding:1em}pre code{background:none}
-table{border-collapse:collapse;min-width:100%}td,th{border:1px solid var(--line);padding:8px;min-width:8em}
+table{border-collapse:collapse;min-width:100%}td,th{border:1px solid var(--line);padding:8px clamp(5px,1.5vw,8px);overflow-wrap:normal;font-variant-numeric:tabular-nums}
+th{word-break:keep-all}
+td a,th a,td code,th code{overflow-wrap:anywhere}
 footer{margin-top:42px;border-top:1px solid var(--line);justify-content:space-between;padding-top:18px;font-family:var(--ui);color:var(--mute)}
 footer button{max-width:49%}
 dialog{border:1px solid var(--line);background:var(--white);color:var(--ink);padding:20px;border-radius:var(--radius-xl);box-shadow:0 14px 60px #22190720;width:min(372px,92vw);max-height:80dvh}
