@@ -7,10 +7,10 @@ const btn=(a,t,c='',label='')=>'<button data-act="'+esc(a)+'" class="'+c+'" '+(l
 const icon=(a,n,t,c='')=>btn(a,n==='Aa'?'<b>Aa</b>':svg(n,20),'icon '+c,t)
 const topics={ai:'AI 与个人工具',career:'职业发展',frontend:'前端与设计',life:'生活与写作',thinking:'个人思考',investing:'投资与经济','data-science':'实验与因果推断','machine-learning':'机器学习'}
 const themes=[
- ['米白与棕色','#fcfbf7','#f3f1eb','#302e29','#736f65','#956921','#fff'],
- ['白色与蓝灰','var(--sand-1)','var(--sand-3)','var(--sand-12)','var(--sand-11)','#516783','#fff'],
- ['浅绿与深绿','#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
- ['黑色与金色','#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
+ ['素笺','#fcfbf7','#f3f1eb','#302e29','#736f65','#956921','#fff'],
+ ['青瓷','var(--sand-1)','var(--sand-3)','var(--sand-12)','var(--sand-11)','#516783','#fff'],
+ ['竹简','#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
+ ['描金','#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
 const fonts=['InterReader,ReaderSans,ExtraSans,var(--ui)','LoraReader,ReaderSerif,ExtraSerif,var(--song)']
 const sizeLimits=[12,26]
 const initialPrefs={theme:0,size:18,font:0,bg:0,autoLeading:true,leading:1.85,measure:39,weight:400}

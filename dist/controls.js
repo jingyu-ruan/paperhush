@@ -22,7 +22,7 @@ function showLeadingMode(){
 }
 function settings(){
  const colors=themes.map((t,i)=>btn('theme:'+i,'<i style="background:linear-gradient(135deg,'+t[1]+' 50%,'+t[5]+' 50%)"></i>','palette '+(prefs.theme===i?'chosen':''),t[0])).join('')
- const type=['清爽','书卷'].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
+ const type=['白描','工笔'].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
  const keys=['size','weight','leading','measure']
  dialog('阅读设置','<section class="controls"><div class="colors">'+colors+'</div><div class="opts">'+type+'</div>'+keys.map(field).join('')+'</section>')
  refreshSettings()

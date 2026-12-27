@@ -27,7 +27,7 @@
     },
     "leadingSamples":[[20,1.72],[25,1.76],[32,1.8],[39,1.85],[44,1.9]],
     "bookOffset":0.02,
-    "styles":["清爽","书卷"]
+    "styles":["白描","工笔"]
   },
   "privacy":"Public fixtures only. Never include article indexes, local notes, deployment state or credentials."
 }
