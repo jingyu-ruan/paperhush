@@ -308,8 +308,8 @@ function fadePanel(rect,local,closing=false){
  const nested=box.querySelector('.period-menu')
  if(nested)copy.querySelector('.period-menu').scrollTop=nested.scrollTop
  copy.style.transformOrigin='50% 0'
- const fade=closing?copy.animate([from,{opacity:0,transform:'translateY(-5px) scale(.99)'}],
-  {duration:180,easing:'cubic-bezier(.35,0,.65,1)',fill:'forwards'}):motion(copy,[from,{opacity:0}],120)
+ const fade=closing?copy.animate([from,{opacity:0,transform:'translateY(-3px)'}],
+  {duration:120,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}):motion(copy,[from,{opacity:0}],120)
  fade.onfinish=fade.oncancel=finish
 }
 function dismissPanel(){

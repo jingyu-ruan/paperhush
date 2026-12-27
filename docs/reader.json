@@ -16,7 +16,7 @@
   "contract": {
     "radii":{"xs":4,"sm":8,"md":10,"lg":12,"xl":16},
     "motionMs":[120,180,220,280],
-    "hoverMs":{"open":260,"leave":220,"diagonal":95},
+    "hoverMs":{"open":260,"leave":150,"diagonal":95},
     "hitPx":[32,44],
     "controlStops":31,
     "fields":{

@@ -233,7 +233,7 @@ window.addEventListener('resize',positionHint)
 main.addEventListener('scroll',dismissHint)
 
 // A preview belongs to its trigger and its flyout. Explicit clicks take priority.
-const hoverMs={open:260,leave:220,diagonal:95}
+const hoverMs={open:260,leave:150,diagonal:95}
 let previewOnly=false,showPanelTimer,hidePanelTimer
 let sample=null,waitingFor=null
 function clearPanelTimers(){
