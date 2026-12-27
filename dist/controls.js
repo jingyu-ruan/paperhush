@@ -141,7 +141,6 @@ function preview(link){
  clearTimeout(hideTimer);noteLink=link
  note.innerHTML=target.innerHTML
  note.querySelectorAll('[href^="#ref-"]').forEach(a=>a.remove())
- note.insertAdjacentHTML('beforeend',btn('gotoNote','查看脚注'))
  note.hidden=false
  const r=link.getBoundingClientRect()
  note.style.left=Math.max(10,Math.min(innerWidth-note.offsetWidth-10,r.left-20))+'px'
@@ -150,12 +149,6 @@ function preview(link){
 note.onpointerenter=()=>clearTimeout(hideTimer)
 note.onpointerleave=delayHide
 note.onfocusin=()=>clearTimeout(hideTimer)
-note.onclick=e=>{
- if(e.target.closest('button')){
-  const target=document.getElementById(noteLink.hash.slice(1))
-  hideNote();jump(target)
- }
-}
 main.addEventListener('pointerover',e=>{
  const link=e.target.closest('sup a[href^="#note-"]')
  if(!link||e.pointerType==='touch')return
@@ -167,9 +160,9 @@ document.addEventListener('pointerdown',e=>{if(!note.contains(e.target)&&!e.targ
 main.addEventListener('click',e=>{
  const link=e.target.closest('sup a[href^="#note-"]')
  if(!link)return
- if(e.pointerType==='touch'||(mobile.matches&&e.detail)){
+ if(link!==noteLink&&(e.pointerType==='touch'||(mobile.matches&&e.detail))){
   e.preventDefault();e.stopPropagation()
-  if(link===noteLink)hideNote();else preview(link)
+  preview(link)
  }else hideNote()
 },true)
 window.addEventListener('resize',hideNote)
