@@ -92,14 +92,14 @@ function clearMatches(){
 function findInArticle(term){
  for(const a of document.querySelectorAll('.prose a[href]')){
   const href=a.getAttribute('href')
-  if(!/^https?:/i.test(href)||!href.toLowerCase().includes(term)||a.textContent.toLowerCase().includes(term))continue
+  if(!/^https?:/i.test(href)||!searchTerms(term).some(w=>href.toLowerCase().includes(w)&&!a.textContent.toLowerCase().includes(w)))continue
   const url=document.createElement('span')
   url.className='matched-url';url.textContent='链接 · '+href
   a.after(url)
  }
  for(const node of document.querySelectorAll('article > h1, article > .meta, article > .prose'))highlight(node,term)
  const date=$('.meta > span')
- if(cur.date.includes(term)&&date&&!date.querySelector('mark')){
+ if(searchTerms(term).some(w=>cur.date.includes(w))&&date&&!date.querySelector('mark')){
   const m=document.createElement('mark')
   m.textContent=date.textContent;date.replaceChildren(m)
  }

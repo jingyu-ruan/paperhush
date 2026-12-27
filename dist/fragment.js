@@ -26,8 +26,9 @@
   const root=document.createElement('div'),items=[]
   root.innerHTML=renderBody(d.body)
   root.querySelectorAll('.notes,sup').forEach(n=>n.remove())
+  for(const p of root.querySelectorAll('p'))if(p.firstElementChild?.matches('.paper-image')&&Array.from(p.childNodes).every(x=>x===p.firstElementChild||x.nodeType===3&&!x.textContent.trim()))p.remove()
   root.querySelectorAll('p').forEach((p,index)=>{
-   if(p.querySelector('a,code,img')||p.closest('blockquote,table'))return
+   if(p.querySelector('a,code,img,.paper-image')||p.closest('blockquote,table'))return
    for(const {segment,index:offset} of segmenter.segment(p.textContent)){
     const text=segment.trim()
     if(text.length<5||text.length>96||/https?:|www\.|[\n#`]|\[\^/i.test(text))continue
@@ -47,7 +48,20 @@
   if(!unique.length)return
   while(recentLines.length>=unique.length)recentLines.shift()
   const options=unique.filter(s=>!recentLines.includes(s.text))
-  const item=options[Math.floor(Math.random()*options.length)]
+  // Each document gets sqrt(n) tickets, then its eligible lines are equiprobable.
+  const groups=new Map()
+  for(const line of options){
+   if(!groups.has(line.d))groups.set(line.d,[])
+   groups.get(line.d).push(line)
+  }
+  let ticket=Math.random()*Array.from(groups.values()).reduce((sum,lines)=>sum+Math.sqrt(lines.length),0)
+  let chosen
+  for(const lines of groups.values()){
+   chosen=lines
+   ticket-=Math.sqrt(lines.length)
+   if(ticket<0)break
+  }
+  const item=chosen[Math.floor(Math.random()*chosen.length)]
   recentLines.push(item.text)
   if(recentLines.length>40)recentLines.shift()
   return item
@@ -126,7 +140,7 @@
  }
  sheet.oncancel=e=>{e.preventDefault();exit()}
  window.addEventListener('keydown',e=>{
-  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
+  if(document.getElementById('photo-viewer')||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
   const shortcut=e.shiftKey&&e.key.toLowerCase()==='r'
   if(!sheet.open){
    if(!cur||e.repeat)return

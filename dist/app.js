@@ -23,7 +23,86 @@ if(prefs.font===2){prefs.font=1;prefs.weight=prefs.kaiWeight||400}
 let docs=[],cur,tab=0,month,raw='',pool=[]
 const mobile=matchMedia('(max-width:760px)')
 const md=markdownit({html:false,typographer:false})
-md.renderer.rules.image=(ts,i)=>esc(ts[i].content)
+// Only hydrate media in the visible article. Indexing, footnote probes and random excerpts stay offline.
+md.renderer.rules.image=(tokens,i)=>{
+ const t=tokens[i],alt=t.content,caption=t.attrGet('title')||alt
+ return '<span class="paper-image" data-source="'+esc(t.attrGet('src')||'')+'" data-alt="'+esc(alt)+'">'+
+  (caption?'<span class="caption">'+esc(caption)+'</span>':'')+'</span>'
+}
+function picturePath(path,source){
+ try{
+  if(!source||/^(?:[a-z][\w+.-]*:|\/\/)/i.test(source))return
+  const base=new URL('/'+path,'https://reader.invalid')
+  const url=new URL(source,base)
+  if(url.origin!==base.origin)return
+  const file=decodeURIComponent(url.pathname.slice(1))
+  if(!/^(entries|notes|memos|images|assets)\/.+\.(?:jpe?g|png|gif|webp|avif)$/i.test(file)||file.split('/').some(p=>!p||p.startsWith('.')||p.includes('\\')))return
+  return file
+ }catch{}
+}
+function preparePictures(root,d){
+ for(const node of root.querySelectorAll('.paper-image')){
+  const path=picturePath(d.path,node.dataset.source)
+  const p=node.parentElement
+  const standalone=p.matches('p')&&Array.from(p.childNodes).every(x=>x===node||x.nodeType===3&&!x.textContent.trim())
+  const caption=node.querySelector('.caption')
+  const img=document.createElement('img')
+  img.alt=node.dataset.alt;img.loading='lazy';img.decoding='async'
+  const holder=document.createElement(standalone?'figure':'span')
+  holder.className=standalone?'illustration':'inline-photo'
+  if(standalone){
+   p.replaceWith(holder)
+   if(caption){
+    const description=document.createElement('figcaption')
+    description.textContent=caption.textContent
+    holder.append(description)
+   }
+  }else{
+   node.replaceWith(holder)
+   if(caption)holder.append(caption)
+  }
+  const linked=!!holder.closest('a')
+  const control=document.createElement(linked?'span':'button')
+  control.className='photo-open'
+  if(!linked){
+   control.setAttribute('aria-label','放大查看'+(img.alt||caption?.textContent||'图片'))
+   control.onclick=()=>showPicture(img,caption?.textContent)
+  }
+  control.append(img);holder.prepend(control)
+  function fail(){
+   const message=document.createElement('span')
+   message.className='photo-error';message.textContent='图片暂不可用'
+   control.replaceWith(message)
+  }
+  img.onload=()=>{
+   if(!holder.isConnected)return
+   if(saved[d.path]&&main.scrollTop===0&&!q.value.trim()&&cur?.path===d.path&&main.scrollHeight>main.clientHeight)restore(saved[d.path])
+  }
+  img.onerror=fail
+  if(path)img.src='private/media/'+path.split('/').map(encodeURIComponent).join('/')
+  else fail()
+ }
+}
+function showPicture(image,caption){
+ if(!image.naturalWidth)return
+ const viewer=document.createElement('dialog'),img=image.cloneNode()
+ img.removeAttribute('style')
+ viewer.id='photo-viewer';viewer.setAttribute('aria-label',caption||img.alt||'大图')
+ img.loading='eager'
+ const close=document.createElement('button')
+ close.setAttribute('aria-label','关闭大图')
+ close.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M6 18 18 6"/></svg>'
+ viewer.append(img,close)
+ if(caption){
+  const label=document.createElement('div');label.textContent=caption;viewer.append(label)
+ }
+ viewer.onclick=()=>viewer.close()
+ viewer.onclose=()=>viewer.remove()
+ viewer.onkeydown=e=>e.stopPropagation()
+ document.body.append(viewer);viewer.showModal()
+ reveal(img,0,4,false,180)
+}
+
 md.renderer.rules.table_open=()=>'<div class="table"><table>'
 md.renderer.rules.table_close=()=>'</table></div>'
 function backgrounds(){return prefs.theme===3?['#202223','#141414','#212938','#302720']: [themes[prefs.theme][1],'#fff','#faf0d9','#e8f1e7','#e8eff6']}
@@ -186,6 +265,7 @@ function read(d,keep=false,source){
  let weekday=d.date&&!d.tab?'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
  let count=d.body.match(/[\p{Script=Han}]|[a-z0-9]+/giu)?.length||0
  $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,count+' 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
+ preparePictures($('.prose'),d)
  composeArticle(d.tab,!!term)
  if(term){
   findInArticle(term)
@@ -281,19 +361,53 @@ function dialog(title,html,dir=0){
   target?.focus({preventScroll:true})
  }
 }
-function calendar(dir=0){
- let [y,m]=month.split('-').map(Number),months=[...new Set(docs.filter(d=>!d.tab).map(d=>d.group))].sort(),i=months.indexOf(month)
- let h='<div class="bar month">'+(i>0?icon('month:'+months[i-1],'ChevronLeft','上月'):'<span></span>')+y+' 年 '+m+' 月'+(months[i+1]?icon('month:'+months[i+1],'ChevronRight','下月'):'<span></span>')+'</div><div class="grid">'+[...'一二三四五六日'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7)
- const now=new Date(),thisMonth=y===now.getFullYear()&&m===now.getMonth()+1
- for(let k=1;k<=new Date(y,m,0).getDate();k++){
- const entries=docs.filter(x=>!x.tab&&x.date===month+'-'+String(k).padStart(2,'0'))
- const today=thisMonth&&k===now.getDate()?'today':''
- const dates=entries.map(d=>btn('read:'+d.i,k,today+(d===cur?' chosen':''),d.title))
- if(dates.length>1)h+='<div class="same-day">'+dates.join('')+'</div>'
- else h+=dates[0]||'<small class="'+today+'">'+k+'</small>'
- }
- dialog('日历',h+'</div>',dir)
+function anniversaryRows(all,now){
+ const suffix='-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')
+ const past=all.filter(d=>!d.tab&&d.date.endsWith(suffix)&&Number(d.date.slice(0,4))<now.getFullYear()).sort((a,b)=>b.date.localeCompare(a.date))
+ return !past.length?'':'<section class="collection anniversary"><h2>往年今日</h2>'+past.map(d=>btn('read:'+d.i,'<time>'+d.date.slice(0,4)+'</time><span>'+esc(d.title)+'</span>','row',d.date+' '+d.title)).join('')+'</section>'
 }
+const monthKey=(y,m)=>y+'-'+String(m).padStart(2,'0')
+let dayList=''
+function calendar(dir=0){
+ const [y,m]=month.split('-').map(Number),now=new Date()
+ const entries=new Map(),years=[y,now.getFullYear()]
+ for(const d of docs){
+  if(d.tab)continue
+  years.push(Number(d.date.slice(0,4)))
+  if(d.group!==month)continue
+  if(!entries.has(d.date))entries.set(d.date,[])
+  entries.get(d.date).push(d)
+ }
+ const select=(name,label,value,first,last)=>{
+  let html='<select data-period="'+name+'" aria-label="'+label+'">'
+  for(let i=first;i<=last;i++)html+='<option value="'+i+'"'+(i===value?' selected':'')+'>'+i+' '+label+'</option>'
+  return html+'</select>'
+ }
+ const prev=m===1?monthKey(y-1,12):monthKey(y,m-1)
+ const next=m===12?monthKey(y+1,1):monthKey(y,m+1)
+ let h='<div class="bar month">'+(prev<'1000-01'?'<span></span>':icon('month:'+prev,'ChevronLeft','上月'))+
+  '<div class="period">'+select('year','年',y,Math.max(1000,Math.min(...years)-1),Math.min(9999,Math.max(...years)+1))+select('month','月',m,1,12)+'</div>'+
+  (next>'9999-12'?'<span></span>':icon('month:'+next,'ChevronRight','下月'))+'</div>'
+ h+='<div class="grid">'+[...'一二三四五六日'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7)
+ for(let k=1;k<=new Date(y,m,0).getDate();k++){
+  const date=month+'-'+String(k).padStart(2,'0'),items=entries.get(date)||[]
+  const today=y===now.getFullYear()&&m===now.getMonth()+1&&k===now.getDate()?'today':''
+  const cls=today+(items.includes(cur)?' chosen':'')
+  if(items.length>1){
+   h+=btn('day:'+date,k,cls+' multiple',date+'，'+items.length+' 篇').replace('<button','<button aria-expanded="'+(dayList===date)+'"')
+  }else h+=items.length?btn('read:'+items[0].i,k,cls,items[0].title):'<small class="'+today+'">'+k+'</small>'
+ }
+ const choices=entries.get(dayList)
+ const list=choices?.length>1?'<div class="day-list">'+choices.map(d=>btn('read:'+d.i,'<span>'+esc(d.title)+'</span>','row'+(d===cur?' active':''),d.title)).join('')+'</div>':''
+ dialog('日历',h+'</div>'+list+anniversaryRows(docs,now),dir)
+}
+box.addEventListener('change',e=>{
+ const part=e.target.dataset.period
+ if(!part)return
+ const [y,m]=month.split('-').map(Number)
+ calendarStep(part==='year'?monthKey(+e.target.value,m):monthKey(y,+e.target.value))
+ box.querySelector('[data-period="'+part+'"]').focus({preventScroll:true})
+})
 function toggleMobileOff(){if(mobile.matches)toggle(false)}
 function syncSide(){
  const shown=mobile.matches?document.body.classList.contains('show'):!document.body.classList.contains('hide')
@@ -322,7 +436,10 @@ function holdParagraph(){
 }
 for(const name of ['wheel','touchstart','keydown'])main.addEventListener(name,()=>cancelAnimationFrame(anchorFrame),{passive:true})
 function toggle(force){holdParagraph();document.body.classList.toggle(mobile.matches?'show':'hide',force===undefined?undefined:mobile.matches?force:!force);syncSide()}
-function calendarStep(v){const dir=v>month?1:-1;month=v;calendar(dir)}
+function calendarStep(v){
+ const dir=v>month?1:-1
+ dayList='';month=v;calendar(dir)
+}
 function lookup(paths){return paths.map(p=>docs.find(d=>d.path===p)).filter(Boolean)}
 function showCollection(){
  const savedDocs=lookup(stars)
@@ -361,7 +478,7 @@ function action(act,source,hover=false){
  const marked=source.classList.toggle('marked')
  source.setAttribute('aria-label',marked?'取消收藏':'收藏');tip(source)
  motion(source.firstElementChild,[{scale:1},{scale:1.13},{scale:1}],180);break
- case 'calendar':if(tab)sortPanel();else{month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog('日历',rows([]))}break
+ case 'calendar':if(tab)sortPanel();else{dayList='';month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog('日历',rows([]))}break
  case 'order':
   order=v;recentSnapshot=null;localStorage.memoOrder=v
   dismissPanel();renderedDocs=null;sidebar();list.scrollTop=0
@@ -371,7 +488,11 @@ function action(act,source,hover=false){
  case 'nextMatch':stepMatch(1);break
  case 'previousMatch':stepMatch(-1);break
  case 'clearMatches':clearMatches();break
- case 'month':calendarStep(v);break
+ case 'day':
+  dayList=dayList===v?'':v;calendar()
+  if(dayList)box.querySelector('.day-list')?.scrollIntoView({block:'nearest'})
+  break
+ case 'month':calendarStep(v);box.querySelector('[aria-label="'+source.getAttribute('aria-label')+'"]')?.focus({preventScroll:true});break
  case 'autoLeading':prefs.autoLeading=!prefs.autoLeading;apply();settleReading(anchor);refreshSettings();break
  case 'theme':prefs.bg=0
  case 'font':prefs[a]=+v;apply();settleReading(anchor);refreshSettings();break

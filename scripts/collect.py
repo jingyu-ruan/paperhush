@@ -1,5 +1,8 @@
 """Build the local reader index from entries/ and either memos/ or notes/."""
 import argparse
+import re
+import shutil
+from urllib.parse import unquote, urlsplit
 import subprocess
 from datetime import datetime, timezone
 
@@ -60,6 +63,23 @@ for group in ["entries", *note_roots]:
 if not items:
     parser.error("No Markdown files found. Existing index was left untouched.")
 dest = Path(__file__).resolve().parents[1] / "dist" / "articles.json"
+# Only copy local raster images referenced by inline Markdown. Keep assets out of Git.
+for item in items:
+    for match in re.finditer(r'!\[[^\]\n]*\]\(\s*(?:<([^>]+)>|([^\s)]+))', item["md"]):
+        link = match[1] or match[2]
+        if link.startswith("//") or ":" in link.split("/")[0]:
+            continue
+        name = unquote(urlsplit(link).path)
+        source = ((root if name.startswith("/") else (root / item["path"]).parent) / name.lstrip("/")).resolve()
+        if root not in source.parents or not source.is_file():
+            continue
+        rel = source.relative_to(root)
+        if rel.parts[0] not in {"entries", "notes", "memos", "images", "assets"} or any(p.startswith(".") for p in rel.parts):
+            continue
+        if source.suffix.lower() in {".jpg", ".jpeg", ".gif", ".png", ".webp", ".avif"}:
+            target = dest.parent / "private" / "media" / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
 tmp = dest.with_suffix(".json.tmp")
 tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 tmp.replace(dest)

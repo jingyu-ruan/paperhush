@@ -62,7 +62,9 @@ function jump(node){
  motion(node,[{backgroundColor:'var(--tint)'},{backgroundColor:'transparent'}],750)
 }
 let resultIndex=0
+function searchTerms(term){return [...new Set(term.trim().toLowerCase().split(/\s+/).filter(Boolean))]}
 function highlight(root,term){
+ const terms=searchTerms(term).sort((a,b)=>b.length-a.length)
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
  const nodes=[]
  while(walker.nextNode())nodes.push(walker.currentNode)
@@ -70,7 +72,14 @@ function highlight(root,term){
   const value=node.data,lower=value.toLowerCase()
   let start=0,i
   const parts=[]
-  while((i=lower.indexOf(term,start))>=0){
+  while(start<value.length){
+   let term=''
+   i=Infinity
+   for(const word of terms){
+    const at=lower.indexOf(word,start)
+    if(at>=0&&at<i){i=at;term=word}
+   }
+   if(!term)break
    const mark=document.createElement('mark')
    mark.textContent=value.slice(i,i+term.length);parts.push(value.slice(start,i),mark);start=i+term.length
   }
@@ -98,7 +107,16 @@ function searchFields(d){
  searchCache.set(d,fields)
  return fields
 }
-function searchHit(d,term){return searchFields(d).find(f=>f.normalized.includes(term))}
+function searchHit(d,term){
+ const fields=searchFields(d)
+ let hit
+ for(const word of searchTerms(term)){
+  const field=fields.find(f=>f.normalized.includes(word))
+  if(!field)return
+  if(!hit||hit.kind==='标题')hit={...field,word}
+ }
+ return hit
+}
 function results(a,term,view){
  const fragment=document.createElement("div")
  if(!a.length){
@@ -109,8 +127,8 @@ function results(a,term,view){
    '未找到 <mark>'+esc(q.value.trim())+'</mark>'+btn(other?'tab:'+(1-tab):'clearSearch',label)+'</div>'
  }else{
   fragment.innerHTML=a.map(d=>{
-   const hit=searchHit(d,term),i=hit.normalized.indexOf(term)
-   const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),i+term.length+32)+(i+term.length+32<hit.text.length?'…':'')
+   const hit=searchHit(d,term),i=hit.normalized.indexOf(hit.word)
+   const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),i+hit.word.length+32)+(i+hit.word.length+32<hit.text.length?'…':'')
    const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+esc(excerpt)+'</small>'
    return btn('read:'+d.i,'<span>'+esc(d.title)+'</span>'+description,'row result')
   }).join('')
@@ -200,7 +218,7 @@ grip.onlostpointercapture=()=>body.classList.remove('resizing')
 grip.ondblclick=()=>{holdParagraph();width(292)}
 grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();holdParagraph();width(rail.offsetWidth+(e.key==='ArrowRight'?10:-10))}}
 document.onkeydown=e=>{
- if(!cur||e.isComposing||e.altKey)return
+ if(!cur||document.getElementById('photo-viewer')||e.isComposing||e.altKey)return
  const key=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){
   if(key==='k'||e.code==='Backslash'){
@@ -212,7 +230,7 @@ document.onkeydown=e=>{
  if(key==='escape'&&note.matches(':not([hidden])')){hideNote();return}
  if(e.target.matches('[data-number]'))return
  if(box.open&&key==='escape'){e.preventDefault();dismissPanel();origin?.focus({preventScroll:true});return}
- if(box.open&&e.target.matches('input')&&key!=='escape')return
+ if(box.open&&e.target.matches('input,select')&&key!=='escape')return
  if(box.open&&['f','[',']'].includes(key))dismissPanel()
  if(key==='escape'){
   if(e.target===q&&q.value){e.preventDefault();clearMatches();q.value='';sidebar();return}
