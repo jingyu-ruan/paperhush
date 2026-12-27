@@ -199,7 +199,9 @@ nav{position:relative;display:flex;justify-content:center;gap:0;margin:6px 0 8px
 nav button{width:25%;height:36px;border-radius:var(--radius-md)}
 nav button:hover{background:transparent}
 nav:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w,36px);transform:translateX(var(--x,0));background:var(--tint);z-index:-1;border-radius:var(--radius-md);opacity:0;transition:opacity var(--t120),transform var(--t180) var(--ease)}
-nav:has(button:hover):before{opacity:1}
+nav:has(button:hover:not([data-still])):before{opacity:1}
+button[data-returned]:focus-visible{outline:none}
+header button[data-still]:hover{background:transparent}
 nav button[aria-expanded=true],header button[aria-expanded=true]{background:var(--tint);color:var(--gold)}
 /* Full quarter-width targets with a centered 36px highlight. */
 @media(min-width:761px) and (hover:hover) and (pointer:fine){
@@ -381,7 +383,7 @@ footer button:last-child:hover svg{transform:translateX(3px)}
 .period>span+.period-part{margin-left:5px}
 .period [data-period]{font:inherit;padding:0 5px;min-height:36px;min-width:30px}
 .period [data-period][aria-expanded=true],.grid .multiple[aria-expanded=true]:not(.chosen){background:var(--tint)}
-.period-menu{--row:36px;position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:calc(100% + 5px);width:78px;max-height:calc(5 * var(--row) + 14px);padding:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--white);border:7px solid var(--white);border-radius:var(--radius-lg);box-shadow:0 0 0 1px var(--line),0 6px 26px #302e291c,0 1px 4px #302e2908}
+.period-menu{--row:36px;transform-origin:50% 0;position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:calc(100% + 5px);width:78px;max-height:calc(5 * var(--row) + 14px);padding:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--white);border:7px solid var(--white);border-radius:var(--radius-lg);box-shadow:0 0 0 1px var(--line),0 6px 26px #302e291c,0 1px 4px #302e2908}
 .period-menu::-webkit-scrollbar{display:none}
 [data-period=year]+.period-menu{width:92px}
 .period-menu button{font:inherit;font-weight:400;height:var(--row);width:100%;padding:0}

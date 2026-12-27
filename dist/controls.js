@@ -221,7 +221,7 @@ document.addEventListener('pointerout',e=>{
 hint.onpointerenter=()=>clearTimeout(closeTimer)
 hint.onpointerleave=leaveHint
 document.addEventListener('focusin',e=>{
- if(e.target.matches('[data-tip]:focus-visible'))requestHint(e.target,true)
+ if(e.target.matches('[data-tip]:focus-visible:not([data-returned])'))requestHint(e.target,true)
 })
 document.addEventListener('focusout',e=>{if(e.target===trigger)dismissHint()})
 document.addEventListener('keydown',e=>{
@@ -241,6 +241,28 @@ function clearPanelTimers(){
  clearTimeout(showPanelTimer)
  clearTimeout(hidePanelTimer)
 }
+// Esc returns keyboard focus without showing a fresh tooltip or a persistent hover tile.
+function resetReturned(){
+ document.querySelectorAll('[data-returned],[data-still]').forEach(b=>{b.removeAttribute('data-returned');b.removeAttribute('data-still')})
+}
+function escapePanel(){
+ const b=origin,restore=!previewOnly
+ resetReturned()
+ if(b&&restore)b.setAttribute('data-returned','')
+ if(b?.matches(':hover'))b.setAttribute('data-still','')
+ dismissHint()
+ dismissPanel()
+ if(restore&&b?.isConnected)b.focus({preventScroll:true})
+}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')resetReturned()},true)
+document.addEventListener('pointerdown',resetReturned,true)
+document.addEventListener('pointerout',e=>{
+ const b=e.target.closest('[data-still]')
+ if(b&&!b.contains(e.relatedTarget))b.removeAttribute('data-still')
+})
+document.addEventListener('focusout',e=>{
+ if(e.target.matches('[data-returned]'))e.target.removeAttribute('data-returned')
+})
 function cancelPreview(){
  clearPanelTimers()
  if(previewOnly)dismissPanel()
@@ -301,7 +323,7 @@ document.addEventListener('pointerdown',clearPanelTimers,true)
 document.addEventListener('keydown',e=>{
  clearPanelTimers()
  if(e.key==='Escape'&&previewOnly){
-  e.preventDefault();e.stopImmediatePropagation();cancelPreview()
+  e.preventDefault();e.stopImmediatePropagation();escapePanel()
  }else if(previewOnly&&e.key!=='Tab')cancelPreview()
 },true)
 window.addEventListener('blur',cancelPreview)

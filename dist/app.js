@@ -291,7 +291,7 @@ function random(){
 }
 // A fading snapshot never receives focus, pointer events or live updates.
 let outgoing
-function fadePanel(rect,local){
+function fadePanel(rect,local,closing=false){
  const copy=box.cloneNode(true)
  copy.removeAttribute('id')
  copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'))
@@ -303,7 +303,14 @@ function fadePanel(rect,local){
  box.after(copy)
  copy.scrollTop=box.scrollTop
  outgoing=copy
- motion(copy,[{opacity:getComputedStyle(box).opacity},{opacity:0}],120).onfinish=()=>{copy.remove();if(outgoing===copy)outgoing=null}
+ const from={opacity:getComputedStyle(box).opacity}
+ const finish=()=>{copy.remove();if(outgoing===copy)outgoing=null}
+ const nested=box.querySelector('.period-menu')
+ if(nested)copy.querySelector('.period-menu').scrollTop=nested.scrollTop
+ copy.style.transformOrigin='50% 0'
+ const fade=closing?copy.animate([from,{opacity:0,transform:'translateY(-5px) scale(.99)'}],
+  {duration:180,easing:'cubic-bezier(.35,0,.65,1)',fill:'forwards'}):motion(copy,[from,{opacity:0}],120)
+ fade.onfinish=fade.oncancel=finish
 }
 function dismissPanel(){
  clearPanelTimers()
@@ -311,7 +318,7 @@ function dismissPanel(){
  if(!box.open)return
  origin?.setAttribute('aria-expanded','false')
  outgoing?.remove()
- if(!reduced.matches)fadePanel(box.getBoundingClientRect(),false)
+ if(!reduced.matches)fadePanel(box.getBoundingClientRect(),false,true)
  box.close()
 }
 function dialog(title,html,dir=0){
@@ -336,7 +343,10 @@ function dialog(title,html,dir=0){
  place()
  const rect=box.getBoundingClientRect()
  const compact=panel!=='stars'&&panel!=='recent'&&box.scrollHeight<360
- if(!prev||cross)reveal(box,0,-6,compact,previewOnly?120:220)
+ if(!prev||cross){
+  box.style.transformOrigin='50% 0'
+  motion(box,[{opacity:0,transform:'translateY(-5px) scale(.99)'},{opacity:1,transform:'none'}],previewOnly?120:220)
+ }
  else {
   if(!previewOnly&&(changing||rect.height!==prev.height)){
    motion(box,[{height:prev.height+'px',transform:'translate('+(prev.left-rect.left)+'px,'+(prev.top-rect.top)+'px)',overflow:'hidden'},
@@ -413,18 +423,41 @@ function toggleDay(date,source){
  fold.toggleAttribute('inert',!opening)
  fold.toggleAttribute('data-open',opening)
 }
+let leavingPeriod
+function clearLeavingPeriod(){
+ leavingPeriod?.remove()
+ leavingPeriod=null
+}
 function closePeriod(focus=false){
  const menu=box.querySelector('.period-menu')
  if(!menu)return
  const trigger=menu.previousElementSibling
  trigger.setAttribute('aria-expanded','false')
- menu.remove()
  if(focus)trigger.focus({preventScroll:true})
+ if(reduced.matches){menu.remove();return}
+ // Keep the visible scroll slice during dismissal, even if a selection rebuilds the calendar.
+ clearLeavingPeriod()
+ const rect=menu.getBoundingClientRect(),top=menu.scrollTop
+ const style=getComputedStyle(menu),opacity=style.opacity,font=style.fontSize
+ menu.getAnimations().forEach(a=>a.cancel())
+ menu.inert=true
+ menu.setAttribute('aria-hidden','true')
+ Object.assign(menu.style,{position:'fixed',pointerEvents:'none',zIndex:13,
+  top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',
+  fontSize:font,transform:'none'})
+ box.after(menu)
+ menu.scrollTop=top
+ leavingPeriod=menu
+ const end=()=>{menu.remove();if(leavingPeriod===menu)leavingPeriod=null}
+ const fade=menu.animate([{opacity,transform:'none'},{opacity:0,transform:'translateY(-3px) scale(.98)'}],
+  {duration:120,easing:'ease-in',fill:'forwards'})
+ fade.onfinish=fade.oncancel=end
 }
 function openPeriod(trigger){
  const isOpen=trigger.getAttribute('aria-expanded')==='true'
  closePeriod()
  if(isOpen)return
+ clearLeavingPeriod()
  const menu=document.createElement('div')
  menu.className='period-menu'
  menu.setAttribute('role','listbox')
@@ -447,6 +480,10 @@ function openPeriod(trigger){
  }
  menu.scrollTop=pick.offsetTop+(pick.offsetHeight-menu.clientHeight)/2
  pick.focus({preventScroll:true})
+ motion(menu,[
+  {opacity:0,transform:'translate(-50%,-4px) scale(.975)'},
+  {opacity:1,transform:'translate(-50%,0) scale(1)'}
+ ],180)
 }
 box.addEventListener('click',e=>{
  const trigger=e.target.closest('[data-period]')

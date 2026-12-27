@@ -229,7 +229,7 @@ document.onkeydown=e=>{
  }
  if(key==='escape'&&note.matches(':not([hidden])')){hideNote();return}
  if(e.target.matches('[data-number]'))return
- if(box.open&&key==='escape'){e.preventDefault();dismissPanel();origin?.focus({preventScroll:true});return}
+ if(box.open&&key==='escape'){e.preventDefault();escapePanel();return}
  if(box.open&&e.target.matches('input,select')&&key!=='escape')return
  if(box.open&&['f','[',']'].includes(key))dismissPanel()
  if(key==='escape'){
