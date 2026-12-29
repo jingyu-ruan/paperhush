@@ -13,8 +13,7 @@ function field(k){
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
  const track='<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',(k==='measure'?'行宽约 '+n+' 字':label+' '+n)).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
  const name=k==='leading'?btn('autoLeading',label,'automatic','自动行高'):'<span>'+label+'</span>'
- const value=k==='measure'?'<label class="measure-value"><span class="approx" aria-hidden="true">约</span>'+input+'<span aria-hidden="true">字</span></label>':input
- return '<div data-field="'+k+'" class="field">'+name+track+value+'</div>'
+ return '<div data-field="'+k+'" class="field">'+name+track+input+'</div>'
 }
 function showLeadingMode(){
  const button=box.querySelector('.automatic')
@@ -49,7 +48,7 @@ function paint(k){
  if(k==='measure'){
   const length='约 '+val+' 字'
   range.setAttribute('aria-valuetext',length)
-  number.title='行宽'+length
+  number.setAttribute('aria-description','每行约可容纳的汉字数')
  }
  range.style.setProperty('--fill',100*(val-range.min)/(range.max-range.min)+'%')
  row.querySelectorAll('.ticks button').forEach(b=>{
@@ -197,7 +196,7 @@ function requestHint(button,instant=false){
  if(body.classList.contains('showKeys')||button.classList.contains('holding'))return
  if(button===trigger){clearTimeout(closeTimer);return}
  dismissHint()
- if(button.getAttribute('aria-expanded')==='true')return
+ if(button.matches('[aria-controls=box][aria-expanded=true]'))return
  trigger=button
  openTimer=setTimeout(()=>{
   if(!button.isConnected||button.closest('[inert]'))return dismissHint()

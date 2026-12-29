@@ -36,18 +36,43 @@ def check_reading_controls(browser, errors):
     page.evaluate("document.fonts.ready")
     press = page.keyboard.press
     query, clear = page.locator("#q"), page.locator("#clearQuery")
+    hint = page.locator("#search kbd")
+    for width in (420, 292, 220):
+        page.evaluate("w => width(w)", width)
+        assert hint.is_visible() and clear.is_hidden()
+    assert page.locator("#resize").bounding_box()["width"] >= 16
     query.fill("水珠")
-    assert clear.is_visible()
+    assert clear.is_visible() and hint.is_hidden()
     page.locator("h1").click()
     query.hover()
-    assert clear.is_hidden()
+    assert clear.is_hidden() and hint.is_hidden()
     query.click()
     press("Tab")
     assert clear.evaluate("el => el.matches(':focus')")
     press("Enter")
     assert query.input_value() == "" and clear.is_hidden()
     assert query.evaluate("el => el.matches(':focus')")
+    assert hint.is_visible()
+    query.fill("。")
+    assert query.get_attribute("aria-expanded") == "true"
+    assert page.locator("#list [role=option]").count() > 1
+    first = query.get_attribute("aria-activedescendant")
+    press("ArrowDown")
+    picked = page.locator("#list .picked[aria-selected=true]")
+    assert first and picked.get_attribute("id") != first
+    assert picked.get_attribute("id") == query.get_attribute("aria-activedescendant")
+    assert page.locator("#list [aria-selected=true]").count() == 1
+    assert query.evaluate("el => el.matches(':focus')")
+    query.fill("无匹配的测试短语")
+    assert query.get_attribute("aria-expanded") == "false"
+    assert query.get_attribute("aria-activedescendant") is None
+    assert page.locator("#list").get_attribute("role") is None
     press("Escape")
+    press("r")
+    assert query.input_value() == "r"
+    press("Escape")
+    press("Escape")
+    page.evaluate("width(292)")
     dice = page.locator("nav [data-act=random]")
     dice.hover()
     page.wait_for_selector("#shortcutHint:not([hidden])")
@@ -57,6 +82,7 @@ def check_reading_controls(browser, errors):
     press("a")
     ends = page.locator("[data-number]").evaluate_all("""nodes => nodes.map(n =>
         n.getBoundingClientRect().right - parseFloat(getComputedStyle(n).paddingRight))""")
+    assert page.locator('[data-field=measure]').inner_text().strip() == "行宽"
     assert len(ends) == 4 and max(ends) - min(ends) < 1
     press("Escape")
     press("c")
@@ -84,6 +110,39 @@ def check_reading_controls(browser, errors):
         press("ArrowUp")
         assert page.evaluate("document.activeElement === box.querySelector('.row')")
         press("Escape")
+    # The original page and reading history must survive a held R and its repeats.
+    original = page.evaluate("[cur.path, recent]")
+    page.keyboard.down("r")
+    page.keyboard.down("r")
+    page.wait_for_selector("#fragment[open]", timeout=3000)
+    page.keyboard.up("r")
+    press("Escape")
+    page.wait_for_selector("#fragment", state="hidden")
+    assert page.evaluate("[cur.path, recent]") == original
+    page.keyboard.down("r")
+    press("Escape")
+    page.keyboard.up("r")
+    assert page.evaluate("cur.path") == original[0]
+    page.keyboard.down("r")
+    assert page.evaluate("cur.path") == original[0]
+    page.keyboard.up("r")
+    assert page.evaluate("cur.path") != original[0]
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    side = page.locator("header [data-act=side]")
+    page.wait_for_function("() => drawer")
+    assert side.get_attribute("aria-controls") == "side"
+    assert side.get_attribute("aria-expanded") == "false"
+    press("Control+Backslash")
+    assert side.get_attribute("aria-expanded") == "true"
+    assert page.locator("#list [aria-current=page]").evaluate("el => el.matches(':focus')")
+    press("Escape")
+    assert side.evaluate("el => el.matches(':focus')")
+    press("Control+k")
+    assert query.evaluate("el => el.matches(':focus')") and hint.is_visible()
+    press("Escape")
+    assert side.get_attribute("aria-expanded") == "false"
+    assert side.evaluate("el => el.matches(':focus')")
     ctx.close()
 
 

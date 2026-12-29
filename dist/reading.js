@@ -238,7 +238,20 @@ function markedText(text,words){
  }
  return html+esc(text.slice(start))
 }
+// Keep the article being read separate from the highlighted search candidate.
+function setResultMode(on){
+ q.setAttribute('aria-expanded',String(on))
+ q.removeAttribute('aria-activedescendant')
+ if(on){
+  list.setAttribute('role','listbox')
+  list.setAttribute('aria-label','搜索结果')
+ }else{
+  list.removeAttribute('role')
+  list.removeAttribute('aria-label')
+ }
+}
 function results(a,term,view){
+ setResultMode(a.length>0)
  resultIndex=0
  if(!a.length){
   const other=docs.filter(d=>d.tab!==tab&&searchHit(d,term)).length
@@ -254,22 +267,29 @@ function results(a,term,view){
    const [i,end]=occurrences(hit.text,[hit.word]).next().value||[0,hit.word.length]
    const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),end+32)+(end+32<hit.text.length?'…':'')
    const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+markedText(excerpt,words)+'</small>'
-   return btn('read:'+d.i,'<span>'+markedText(d.title,words)+'</span>'+description,'row result'+(index===resultIndex?' picked':''))
+   const current=d===cur?' aria-current="page"':''
+   return '<button id="result-'+d.i+'" data-act="read:'+d.i+'" class="row result" role="option" tabindex="-1" aria-selected="false"'+current+'><span>'+markedText(d.title,words)+'</span>'+description+'</button>'
   }).join('')
+  pickResult(resultIndex)
  }
  list.scrollTop=view?.top||0
 }
-function pickResult(row){
- list.querySelector('.picked')?.classList.remove('picked')
- resultIndex=[...list.children].indexOf(row)
+function pickResult(index){
+ const row=list.children[index]
+ if(!row)return
+ const previous=list.children[resultIndex]
+ previous?.classList.remove('picked')
+ previous?.setAttribute('aria-selected','false')
+ resultIndex=index
  row.classList.add('picked')
+ row.setAttribute('aria-selected','true')
+ q.setAttribute('aria-activedescendant',row.id)
 }
 function selectResult(delta){
- const all=list.querySelectorAll('.result')
- if(!all.length)return
- all[resultIndex]?.classList.remove('picked')
- resultIndex=(resultIndex+delta+all.length)%all.length
- all[resultIndex].classList.add('picked');all[resultIndex].scrollIntoView({block:'nearest'})
+ if(list.getAttribute('role')!=='listbox')return
+ const count=list.children.length
+ pickResult((resultIndex+delta+count)%count)
+ list.children[resultIndex].scrollIntoView({block:'nearest'})
 }
 function loadPositions(){
  const data=loadJSON('readerPositions'),positions=Object.create(null)
@@ -393,7 +413,7 @@ document.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey){
   if(key==='k'||e.code==='Backslash'){
    e.preventDefault();dismissPanel();immersive(false)
-   if(key==='k'){toggle(true);q.focus();q.select()}else toggle()
+   if(key==='k'){toggle(true,true);q.focus();q.select()}else toggle()
   }
   return
  }
@@ -406,9 +426,9 @@ document.onkeydown=e=>{
   if((e.target===q||e.target===clearQuery)&&q.value){e.preventDefault();action('clearSearch',clearQuery);return}
   if(matches.length)clearMatches()
   else if(q.value){q.value='';sidebar();q.blur()}
+  else if(drawer&&body.classList.contains('show'))toggle(false)
   else if(e.target===q)q.blur()
   else if(body.classList.contains('immersive'))immersive(false)
-  else if(drawer)toggle(false)
   return
  }
  if(e.target===q){
@@ -426,7 +446,8 @@ document.onkeydown=e=>{
   return
  }
  const act=Object.keys(shortcuts).find(a=>shortcuts[a].toLowerCase()===key)
- if(act){
+ // The dice handles R on release or hold, sharing the pointer timer.
+ if(act&&act!=='random'){
   e.preventDefault();header.classList.remove('quiet');action(act,$('[data-act="'+act+'"]'))
   if(box.open&&['calendar','recent','stars'].includes(act))focusPanelStart()
  }

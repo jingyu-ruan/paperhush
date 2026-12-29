@@ -143,12 +143,20 @@
  }
  sheet.oncancel=e=>{e.preventDefault();exit()}
  window.addEventListener('keydown',e=>{
+  const isR=e.key.toLowerCase()==='r'
+  if(keyHeld()&&!isR){
+   cancel()
+   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();return}
+  }
   if(document.getElementById('photo-viewer')||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
-  const shortcut=e.shiftKey&&e.key.toLowerCase()==='r'
+  const shortcut=e.shiftKey&&isR
   if(!sheet.open){
-   if(!cur||e.repeat)return
-   if(!shortcut||e.target.closest('input,textarea,select,[contenteditable]'))return
-   e.preventDefault();e.stopImmediatePropagation();open();return
+   if(!cur||!isR||editing(e.target))return
+   e.preventDefault();e.stopImmediatePropagation()
+   if(e.repeat||down)return
+   if(shortcut)open()
+   else startHold(e)
+   return
   }
   e.stopImmediatePropagation()
   if(e.key==='Tab')return
@@ -213,20 +221,41 @@
   for(const animation of running)animation.cancel()
   running=[]
  }
- dice.onpointerdown=e=>{
-  if(e.button!==0||!e.isPrimary||!cur)return
+ const editing=target=>target.closest?.('input,textarea,select,[contenteditable],#noteEditor')
+ const keyHeld=()=>down?.type==='keydown'
+ function startHold(e){
   cancel();held=false;down=e
-  dice.setPointerCapture(e.pointerId)
   dice.classList.add('holding')
   if(!reduced.matches)running=collision.map(({target,frames})=>target.animate(frames,holdMs))
   dismissHint()
-  timer=setTimeout(()=>{held=true;cancel();open(true)},holdMs)
+  timer=setTimeout(()=>{held=e.type==='pointerdown';cancel();open(held)},holdMs)
+ }
+ // A short R acts only on release. Expiry or interruption clears the press
+ // first, so key repeat and keyup cannot turn the page behind an excerpt.
+ window.addEventListener('keyup',e=>{
+  if(!keyHeld()||e.key.toLowerCase()!=='r')return
+  cancel()
+  if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||editing(e.target)||sheet.open)return
+  header.classList.remove('quiet')
+  action('random',dice)
+ },true)
+ function cancelKey(){if(keyHeld())cancel()}
+ window.addEventListener('pointerdown',cancelKey,true)
+ document.addEventListener('focusin',cancelKey)
+ document.addEventListener('compositionstart',cancelKey)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()})
+ window.addEventListener('blur',cancel)
+ dice.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary||!cur)return
+  dice.setPointerCapture(e.pointerId)
+  startHold(e)
  }
  dice.onpointermove=e=>{
-  if(down&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>12){held=true;cancel()}
+  if(down?.pointerId===e.pointerId&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>12){held=true;cancel()}
  }
- dice.onpointerup=dice.onpointercancel=dice.onlostpointercapture=cancel
- window.addEventListener('blur',cancel)
+ dice.onpointerup=dice.onpointercancel=dice.onlostpointercapture=e=>{
+  if(down?.pointerId===e.pointerId)cancel()
+ }
  dice.oncontextmenu=e=>{if(down||held)e.preventDefault()}
  dice.addEventListener('click',e=>{
   if(held&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
