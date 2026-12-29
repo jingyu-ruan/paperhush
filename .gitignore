@@ -12,3 +12,4 @@ articles.json.tmp
 notes/
 .openai/
 node_modules/
+.reader-import-*/

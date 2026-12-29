@@ -3,12 +3,15 @@ function suggestedLeading(count,font){
  const base=count<=22?1.72:count<=28?1.76:count<=34?1.8:count<=40?1.85:1.9
  return +(base+[0,.02][font]).toFixed(2)
 }
+function columnLeading(el){
+ const style=getComputedStyle(el)
+ const pitch=parseFloat(style.fontSize)+(parseFloat(style.letterSpacing)||0)
+ return suggestedLeading(Math.round(el.clientWidth/pitch),prefs.font)
+}
 function fitLines(){
  const article=$('article')
  if(!prefs.autoLeading||!article.clientWidth)return
- const style=getComputedStyle(article)
- const pitch=parseFloat(style.fontSize)+(parseFloat(style.letterSpacing)||0)
- const value=suggestedLeading(Math.round(article.clientWidth/pitch),prefs.font)
+ const value=columnLeading(article)
  prefs.leading=value
  document.body.style.setProperty('--leading',value)
  if(box.querySelector('[data-field="leading"]'))paint('leading')

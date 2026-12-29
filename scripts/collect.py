@@ -2,6 +2,7 @@
 import argparse
 import re
 import shutil
+from tempfile import TemporaryDirectory, mkdtemp
 from urllib.parse import unquote, urlsplit
 import subprocess
 from datetime import datetime, timezone
@@ -63,24 +64,86 @@ for group in ["entries", *note_roots]:
 if not items:
     parser.error("No Markdown files found. Existing index was left untouched.")
 dest = Path(__file__).resolve().parents[1] / "dist" / "articles.json"
-# Only copy local raster images referenced by inline Markdown. Keep assets out of Git.
-for item in items:
-    for match in re.finditer(r'!\[[^\]\n]*\]\(\s*(?:<([^>]+)>|([^\s)]+))', item["md"]):
-        link = match[1] or match[2]
-        if link.startswith("//") or ":" in link.split("/")[0]:
+
+# Only inspect inline image markup in prose. Do not copy examples from code.
+def prose_lines(text):
+    fence = None
+    for line in text.splitlines():
+        content = re.sub(r"^(?: {0,3}> ?)*", "", line)
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", content)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = None
             continue
-        name = unquote(urlsplit(link).path)
-        source = ((root if name.startswith("/") else (root / item["path"]).parent) / name.lstrip("/")).resolve()
-        if root not in source.parents or not source.is_file():
+        if marker:
+            fence = marker[1]
             continue
-        rel = source.relative_to(root)
-        if rel.parts[0] not in {"entries", "notes", "memos", "images", "assets"} or any(p.startswith(".") for p in rel.parts):
-            continue
-        if source.suffix.lower() in {".jpg", ".jpeg", ".gif", ".png", ".webp", ".avif"}:
-            target = dest.parent / "private" / "media" / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
-tmp = dest.with_suffix(".json.tmp")
-tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-tmp.replace(dest)
+        if not content.startswith(("    ", "\t")):
+            yield re.sub(r"(`+).*?\1", "", content)
+
+
+def images():
+    for item in items:
+        for line in prose_lines(item["md"]):
+            for match in re.finditer(r'(?<!\\)!\[[^\]\n]*\]\(\s*(?:<([^>]+)>|([^\s)]+))', line):
+                link = match[1] or match[2]
+                if link.startswith("//") or ":" in link.split("/")[0]:
+                    continue
+                name = unquote(urlsplit(link).path)
+                base = root if name.startswith("/") else (root / item["path"]).parent
+                source = (base / name.lstrip("/")).resolve()
+                if root not in source.parents or media in source.parents or not source.is_file():
+                    continue
+                rel = source.relative_to(root)
+                if rel.parts[0] not in {"entries", "notes", "memos", "images", "assets"}:
+                    continue
+                if any(p.startswith(".") for p in rel.parts):
+                    continue
+                if source.suffix.lower() in {".jpg", ".jpeg", ".gif", ".png", ".webp", ".avif"}:
+                    yield rel, source
+
+
+# Stage outside the served tree. Roll the directory back if the index cannot be installed.
+media = dest.parent / "private" / "media"
+if media == root or media in root.parents or any(media in (root / x["path"]).resolve().parents for x in items):
+    parser.error("The content root and generated media directory must not overlap.")
+if media.parent.is_symlink() or media.is_symlink() or (media.exists() and not media.is_dir()):
+    parser.error("Expected a local, generated private/media directory.")
+media.parent.mkdir(exist_ok=True)
+with TemporaryDirectory(prefix=".reader-import-", dir=dest.parent.parent) as temp:
+    stage = Path(temp)
+    fresh, previous = stage / "media", stage / "previous"
+    fresh.mkdir()
+    for rel, source in dict(images()).items():
+        target = fresh / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    index = stage / "articles.json"
+    index.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Preserve files that may be the only remaining copy, outside the served tree.
+    if media.exists():
+        backup = None
+        for old in media.rglob("*"):
+            if old.is_symlink():
+                parser.error("Unexpected symlink in generated media.")
+            if not old.is_file():
+                continue
+            rel = old.relative_to(media)
+            if (fresh / rel).is_file() or (root / rel).is_file():
+                continue
+            if backup is None:
+                backup = Path(mkdtemp(prefix=".reader-import-recovered-", dir=dest.parent.parent))
+                print(f"Keeping unmatched media outside dist in {backup.name}")
+            (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(old, backup / rel)
+        media.rename(previous)
+    try:
+        fresh.rename(media)
+        index.replace(dest)
+    except BaseException:
+        if not fresh.exists():
+            media.rename(fresh)
+        if previous.exists():
+            previous.rename(media)
+        raise
 print(f"Indexed {len(items)} documents in {dest}")

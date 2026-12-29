@@ -73,7 +73,7 @@ function adjust(k,n,animate=false){
   prefs.autoLeading=false
   showLeadingMode()
  }
- apply();settleReading(p);paint(k)
+ apply(k==='leading'?[k,'autoLeading']:[k]);settleReading(p);paint(k)
  if(animate&&range&&!reduced.matches&&before!==prefs[k])tweenThumb(range,before,prefs[k])
 }
 box.oninput=e=>{
@@ -85,16 +85,16 @@ box.oninput=e=>{
   adjust(k,v)
  }else if(t.dataset.number&&t.validity.valid&&t.value)adjust(t.dataset.number,+t.value)
 }
-box.onfocusin=e=>{
+box.addEventListener('focusin',e=>{
  const t=e.target,k=t.dataset.number
  if(k){t.dataset.before=prefs[k];t.dataset.wasAuto=prefs.autoLeading;t.select()}
-}
-box.onfocusout=e=>{
+})
+box.addEventListener('focusout',e=>{
  const t=e.target,k=t.dataset.number
  if(!k||!t.isConnected)return
  if(t.value&&Number.isFinite(t.valueAsNumber)&&t.valueAsNumber!==prefs[k])adjust(k,t.valueAsNumber)
  t.value=prefs[k]
-}
+})
 box.onkeydown=e=>{
  const t=e.target,k=t.dataset.number
  if(!k)return
@@ -105,7 +105,7 @@ box.onkeydown=e=>{
   t.blur()
   if(k==='leading'&&t.dataset.wasAuto==='true'&&!prefs.autoLeading){
    const anchor=position()
-   prefs.autoLeading=true;apply();settleReading(anchor);refreshSettings()
+   prefs.autoLeading=true;apply(['autoLeading']);settleReading(anchor);refreshSettings()
   }
  }
  if(e.key==='Enter'){e.preventDefault();t.blur()}
@@ -141,6 +141,7 @@ function preview(link){
  clearTimeout(hideTimer);noteLink=link
  note.innerHTML=target.innerHTML
  note.querySelectorAll('[href^="#ref-"]').forEach(a=>a.remove())
+ bindLinks(note,cur)
  note.hidden=false
  const r=link.getBoundingClientRect()
  note.style.left=Math.max(10,Math.min(innerWidth-note.offsetWidth-10,r.left-20))+'px'
@@ -245,7 +246,10 @@ function escapePanel(){
  if(b?.matches(':hover'))b.setAttribute('data-still','')
  dismissHint()
  dismissPanel()
- if(restore&&b?.isConnected)b.focus({preventScroll:true})
+ if(restore){
+  const target=b?.isConnected&&!b.closest('[inert]')?b:$('header [data-act=side]')
+  target?.focus({preventScroll:true})
+ }
 }
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')resetReturned()},true)
 document.addEventListener('pointerdown',resetReturned,true)

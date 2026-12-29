@@ -11,7 +11,10 @@ def sample(target):
     for source in ROOT.iterdir():
         if source.is_symlink() or not source.is_file():
             continue
-        if source.suffix in (".js", ".css", ".woff2") or source.name in ("index.html", "example.json"):
+        if source.suffix in (".js", ".css", ".woff2") or source.name in (
+            "index.html", "example.json", "mailang-20.svg", "collapse.svg",
+            "wheat-a1.svg", "wheat-a2.svg", "wheat-b1.svg", "wheat-b2.svg",
+        ):
             copyfile(source, target / source.name)
     copyfile(target / "example.json", target / "articles.json")
 

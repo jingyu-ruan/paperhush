@@ -128,6 +128,57 @@ try {
     assert.equal(root.querySelector('img').alt,'小屋')
     assert.ok(root.querySelector('img').src.endsWith('entries/2025/04/images/cabin.jpg'))
     assert.equal(picturePath(pic.path,'https://example.com/photo.jpg'),undefined)
+    // A stale tab must merge its operation with the latest snapshot.
+    localStorage.paperStars=JSON.stringify([docs[1].path])
+    button('star').click()
+    assert.deepEqual(JSON.parse(localStorage.paperStars),[cur.path,docs[1].path])
+    button('star').click()
+    assert.deepEqual(JSON.parse(localStorage.paperStars),[docs[1].path])
+    localStorage.paperPrefs=JSON.stringify({theme:3})
+    button('style').click()
+    const num=box.querySelector('[data-number=size]'),oldSize=prefs.size
+    num.focus()
+    num.value='23'
+    num.dispatchEvent(new Event('input',{bubbles:true}))
+    num.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+    assert.equal(+num.value,oldSize)
+    assert.equal(JSON.parse(localStorage.paperPrefs).size,oldSize)
+    assert.equal(prefs.theme,3)
+    dismissPanel()
+    localStorage.paperPrefs='{'
+    assert.equal(loadPrefs().size,18)
+    localStorage.paperRecent='{}'
+    assert.equal(paths('paperRecent').length,0)
+    localStorage.readerPositions='{"invalid":[null]}'
+    assert.equal(Object.keys(loadPositions()).length,0)
+    assert.equal(extra.body,'')
+    for(const date of ['2025年4月6日','2025 年 4 月 6 日','2025-04-06']){
+      assert.equal(docs.filter(d=>!d.tab&&searchHit(d,date)).length,2)
+    }
+    const rich=parse({path:'entries/2025/04/2025-04-14.md',displayTitle:'跨格式检索',md:'一个**折叠**词组，另一个折叠词组。'},docs.length)
+    assert.ok(searchHit(rich,'一个折叠词组'))
+    assert.ok(!searchHit(rich,'**折叠**'))
+    const isolated=document.createElement('div')
+    isolated.innerHTML='<p>第一段</p><p>第二段</p>'
+    assert.equal(highlight(isolated,['段第']).length,0)
+    docs.push(rich)
+    q.value='一个折叠词组';q.oninput()
+    list.querySelector('.result').click()
+    assert.equal(matches.length,2)
+    assert.equal(document.querySelectorAll('mark.hit').length,3)
+    stepMatch(1)
+    assert.equal(document.querySelectorAll('mark.hit').length,1)
+    clearMatches()
+    assert.equal($('.prose strong').textContent,'折叠')
+    q.value='';q.oninput()
+    const last=sequence(0).at(-1)
+    read(last)
+    document.body.dispatchEvent(new KeyboardEvent('keydown',{key:']',bubbles:true}))
+    assert.equal(cur,last)
+    const only=docs.find(d=>d.tab)
+    docs=[docs[0],only]
+    read(only);pool=[];random()
+    assert.equal(cur,only)
   `)
   console.log('Reader DOM checks passed')
 } finally { dom.window.close() }

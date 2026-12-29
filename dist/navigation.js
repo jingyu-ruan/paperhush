@@ -22,7 +22,7 @@ window.addEventListener('hashchange',()=>{
 })
 
 const orders={group:'主题',created:'创建时间',title:'标题',recent:'最近阅读'}
-let order=localStorage.memoOrder||'group'
+let order=stored('memoOrder')||'group'
 if(!Object.hasOwn(orders,order))order='group'
 // Freeze MRU order for this visit so reading the next note never reorders the queue.
 let recentSnapshot=null
@@ -82,7 +82,7 @@ finder.innerHTML='<output aria-live="polite"></output>'+btn('previousMatch',svg(
 body.append(finder)
 let matches=[],cursor=-1
 function clearMatches(){
- for(const m of matches){
+ for(const group of matches)for(const m of group){
   const p=m.parentNode
   m.replaceWith(m.textContent);p?.normalize()
  }
@@ -90,32 +90,36 @@ function clearMatches(){
  matches=[];cursor=-1;finder.hidden=true
 }
 function findInArticle(term){
+ const words=searchTerms(term)
  for(const a of document.querySelectorAll('.prose a[href]')){
   const href=a.getAttribute('href')
-  if(!/^https?:/i.test(href)||!searchTerms(term).some(w=>href.toLowerCase().includes(w)&&!a.textContent.toLowerCase().includes(w)))continue
+  if(!/^https?:/i.test(href)||!words.some(w=>href.toLowerCase().includes(w)&&!a.textContent.toLowerCase().includes(w)))continue
   const url=document.createElement('span')
   url.className='matched-url';url.textContent='链接 · '+href
   a.after(url)
  }
- for(const node of document.querySelectorAll('article > h1, article > .meta, article > .prose'))highlight(node,term)
  const date=$('.meta > span')
- if(searchTerms(term).some(w=>cur.date.includes(w))&&date&&!date.querySelector('mark')){
-  const m=document.createElement('mark')
-  m.textContent=date.textContent;date.replaceChildren(m)
+ for(const node of document.querySelectorAll('article > h1, article > .meta > span, article > .prose')){
+  if(node===date&&words.some(w=>cur.date.includes(w)&&!date.textContent.includes(w))){
+   const mark=document.createElement('mark')
+   mark.textContent=date.textContent;date.replaceChildren(mark)
+   matches.push([mark])
+  }else{
+   for(const group of highlight(node,words))matches.push(group)
+  }
  }
- matches=Array.from(document.querySelectorAll('article mark'))
  if(!matches.length)return
  finder.hidden=false
  stepMatch(1)
 }
 function stepMatch(delta){
  if(!matches.length)return
- matches[cursor]?.classList.remove('hit')
+ matches[cursor]?.forEach(m=>m.classList.remove('hit'))
  cursor=(cursor+delta+matches.length)%matches.length
- const mark=matches[cursor]
- mark.classList.add('hit')
+ const group=matches[cursor]
+ group.forEach(m=>m.classList.add('hit'))
  finder.querySelector('output').textContent=(cursor+1)+' / '+matches.length
- mark.scrollIntoView({block:'center',inline:'nearest'})
+ group[0].scrollIntoView({block:'center',inline:'nearest'})
 }
 let modifierTimer
 function releaseKeys(){

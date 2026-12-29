@@ -62,82 +62,139 @@ function jump(node){
  motion(node,[{backgroundColor:'var(--tint)'},{backgroundColor:'transparent'}],750)
 }
 let resultIndex=0
-function searchTerms(term){return [...new Set(term.trim().toLowerCase().split(/\s+/).filter(Boolean))]}
-function highlight(root,term){
- const terms=searchTerms(term).sort((a,b)=>b.length-a.length)
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
- const nodes=[]
- while(walker.nextNode())nodes.push(walker.currentNode)
- for(const node of nodes){
-  const value=node.data,lower=value.toLowerCase()
-  let start=0,i
-  const parts=[]
-  while(start<value.length){
-   let term=''
-   i=Infinity
-   for(const word of terms){
-    const at=lower.indexOf(word,start)
-    if(at>=0&&at<i){i=at;term=word}
-   }
-   if(!term)break
-   const mark=document.createElement('mark')
-   mark.textContent=value.slice(i,i+term.length);parts.push(value.slice(start,i),mark);start=i+term.length
+// Parse full dates before whitespace splitting so month/day digits cannot match independently.
+function searchTerms(term){
+ const normalized=term.trim().toLowerCase().replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g,
+  (_,y,m,d)=>y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0'))
+ return [...new Set(normalized.split(/\s+/).filter(Boolean))].sort((a,b)=>b.length-a.length)
+}
+function* occurrences(text,words){
+ const lower=text.toLowerCase()
+ let start=0
+ while(start<text.length){
+  let at=Infinity,length=0
+  for(const word of words){
+   const i=lower.indexOf(word,start)
+   if(i>=0&&i<at){at=i;length=word.length}
   }
-  if(start)node.replaceWith(...parts,value.slice(start))
+  if(!length)return
+  yield [at,at+length]
+  start=at+length
  }
+}
+// Inline emphasis and links do not break a sentence. Paragraphs and table cells do.
+function textRuns(root,visit){
+ let nodes=[],text=''
+ function flush(){
+  if(text.trim())visit(text,nodes)
+  nodes=[];text=''
+ }
+ function walk(el){
+  for(const n of Array.from(el.childNodes)){
+   if(n.nodeType===3){
+    nodes.push({n,start:text.length})
+    text+=n.data
+   }else if(n.nodeType===1){
+    const boundary=n.matches('p,div,br,li,pre,td,th,h1,h2,h3,h4,h5,h6,blockquote,figure,figcaption,.matched-url')
+    if(boundary)flush()
+    walk(n)
+    if(boundary)flush()
+   }
+  }
+ }
+ walk(root);flush()
+}
+function highlight(root,words){
+ const groups=[]
+ textRuns(root,(text,nodes)=>{
+  const pieces=new Map()
+  let i=0
+  for(const [start,end] of occurrences(text,words)){
+   const group=[]
+   while(i<nodes.length&&nodes[i].start+nodes[i].n.length<=start)i++
+   for(let j=i;j<nodes.length&&nodes[j].start<end;j++){
+    const {n,start:offset}=nodes[j]
+    if(!n.length)continue
+    const from=Math.max(0,start-offset),to=Math.min(n.length,end-offset)
+    const mark=document.createElement('mark')
+    mark.textContent=n.data.slice(from,to)
+    if(!pieces.has(n))pieces.set(n,{parts:[],last:0})
+    const chunk=pieces.get(n)
+    chunk.parts.push(n.data.slice(chunk.last,from),mark)
+    chunk.last=to
+    group.push(mark)
+   }
+   if(group.length)groups.push(group)
+  }
+  for(const [n,{parts,last}] of pieces)n.replaceWith(...parts,n.data.slice(last))
+ })
+ return groups
 }
 function displayDate(d){
  return d.date?d.date.replace(/-(\d+)-(\d+)/,(_,m,day)=>' 年 '+Number(m)+' 月 '+Number(day)+' 日'):''
 }
-// Index the same visible text units used by the highlighter. Never search Markdown syntax.
 const searchCache=new WeakMap()
 function searchFields(d){
  if(searchCache.has(d))return searchCache.get(d)
  const fields=[]
  function add(kind,text){if(text.trim())fields.push({kind,text,normalized:text.toLowerCase()})}
  add('标题',d.title);add('日期',displayDate(d));add('日期',d.date)
- const fragment=document.createElement('div')
- fragment.innerHTML=renderBody(d.body)
- const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT)
- while(walker.nextNode())add('正文',walker.currentNode.data)
- for(const a of fragment.querySelectorAll('a[href]')){
-  const href=a.getAttribute('href')
-  if(/^https?:/i.test(href))add('链接',href)
+ // Plain paragraphs need no Markdown parser or detached DOM.
+ if(!/[^\p{L}\p{N} ，。！？、：；“”‘’（）\n]/u.test(d.body)){
+  for(const line of d.body.split('\n'))add('正文',line)
+ }else{
+  const fragment=document.createElement('div')
+  fragment.innerHTML=renderBody(d.body)
+  textRuns(fragment,text=>add('正文',text))
+  for(const a of fragment.querySelectorAll('a[href]')){
+   const href=a.getAttribute('href')
+   if(/^https?:/i.test(href))add('链接',href)
+  }
  }
  searchCache.set(d,fields)
  return fields
 }
+let queryCache
 function searchHit(d,term){
+ if(queryCache?.term!==term)queryCache={term,words:searchTerms(term),hits:new WeakMap()}
+ const {words,hits}=queryCache
+ if(hits.has(d))return hits.get(d)
  const fields=searchFields(d)
  let hit
- for(const word of searchTerms(term)){
+ for(const word of words){
   const field=fields.find(f=>f.normalized.includes(word))
-  if(!field)return
+  if(!field){hit=null;break}
   if(!hit||hit.kind==='标题')hit={...field,word}
  }
+ hits.set(d,hit)
  return hit
 }
+function markedText(text,words){
+ let start=0,html=''
+ for(const [i,end] of occurrences(text,words)){
+  html+=esc(text.slice(start,i))+'<mark>'+esc(text.slice(i,end))+'</mark>'
+  start=end
+ }
+ return html+esc(text.slice(start))
+}
 function results(a,term,view){
- const fragment=document.createElement("div")
+ resultIndex=0
  if(!a.length){
   const other=docs.filter(d=>d.tab!==tab&&searchHit(d,term)).length
   const name=tab?'日记':'札记'
   const label=other?'查看'+name+'中的 '+other+' 条结果':'清除搜索'
-  fragment.innerHTML='<div class="empty no-hits" role="status">'+(other?(tab?'札记':'日记')+'中':'')+
+  list.innerHTML='<div class="empty no-hits" role="status">'+(other?(tab?'札记':'日记')+'中':'')+
    '未找到 <mark>'+esc(q.value.trim())+'</mark>'+btn(other?'tab:'+(1-tab):'clearSearch',label)+'</div>'
  }else{
-  fragment.innerHTML=a.map(d=>{
+  const words=searchTerms(term)
+  if(view?.key)resultIndex=Math.max(0,a.findIndex(d=>'read:'+d.i===view.key))
+  list.innerHTML=a.map((d,index)=>{
    const hit=searchHit(d,term),i=hit.normalized.indexOf(hit.word)
    const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),i+hit.word.length+32)+(i+hit.word.length+32<hit.text.length?'…':'')
-   const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+esc(excerpt)+'</small>'
-   return btn('read:'+d.i,'<span>'+esc(d.title)+'</span>'+description,'row result')
+   const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+markedText(excerpt,words)+'</small>'
+   return btn('read:'+d.i,'<span>'+markedText(d.title,words)+'</span>'+description,'row result'+(index===resultIndex?' picked':''))
   }).join('')
-  highlight(fragment,term)
  }
- const selected=Array.from(fragment.children).find(b=>b.dataset.act&&b.dataset.act===view?.key)||fragment.querySelector('.result')
- selected?.classList.add('picked')
- reconcile(list,fragment.innerHTML)
- resultIndex=Math.max(0,[...fragment.children].indexOf(selected))
  list.scrollTop=view?.top||0
 }
 function pickResult(row){
@@ -152,12 +209,28 @@ function selectResult(delta){
  resultIndex=(resultIndex+delta+all.length)%all.length
  all[resultIndex].classList.add('picked');all[resultIndex].scrollIntoView({block:'nearest'})
 }
-const saved=JSON.parse(localStorage.readerPositions||'{}')
+function loadPositions(){
+ const data=loadJSON('readerPositions'),positions=Object.create(null)
+ if(data&&typeof data==='object'&&!Array.isArray(data)){
+  for(const [path,p] of Object.entries(data)){
+   if(Array.isArray(p)&&Number.isSafeInteger(p[0])&&p[0]>=0&&Number.isFinite(p[1])&&
+      (p[2]==null||typeof p[2]==='string'))positions[path]=p
+  }
+ }
+ return positions
+}
+let saved=loadPositions()
 function position(){
  const nodes=$('.prose')?.children
  if(!nodes||main.scrollTop<5)return null
- const i=Array.prototype.findIndex.call(nodes,n=>n.getBoundingClientRect().bottom>header.offsetHeight)
- if(i<0)return null
+ const top=header.offsetHeight
+ let i=0,end=nodes.length
+ while(i<end){
+  const mid=(i+end)>>1
+  if(nodes[mid].getBoundingClientRect().bottom>top)end=mid
+  else i=mid+1
+ }
+ if(i===nodes.length)return null
  const r=nodes[i].getBoundingClientRect()
  return [i,(header.offsetHeight-r.top)/Math.max(1,r.height),nodes[i].textContent.slice(0,96)]
 }
@@ -171,18 +244,34 @@ function restore(p){
  }
  if(n){const r=n.getBoundingClientRect();main.scrollTop+=r.top+p[1]*r.height-header.offsetHeight}
 }
-let saveTimer,lastTop=0
+// Remember the previous layout's anchor before the browser applies a new viewport.
+let viewportWidth=innerWidth,viewportAnchor
+function rememberViewport(){
+ if(innerWidth===viewportWidth)viewportAnchor={path:cur?.path,point:position()}
+}
+window.addEventListener('resize',()=>{
+ if(innerWidth===viewportWidth)return
+ viewportWidth=innerWidth
+ fitLines()
+ if(cur&&viewportAnchor?.path===cur.path)restore(viewportAnchor.point)
+ rememberViewport()
+})
+let saveTimer,lastTop=0,lastSavedTop=0
 function savePos(){
  clearTimeout(saveTimer)
- if(!cur)return
+ // Closing an idle tab must not erase another tab's newer position.
+ if(!cur||main.scrollTop===lastSavedTop)return
+ lastSavedTop=main.scrollTop
  const p=position()
+ saved=loadPositions()
  if(p&&main.scrollHeight-main.scrollTop-main.clientHeight>12)saved[cur.path]=p
  else delete saved[cur.path]
- localStorage.readerPositions=JSON.stringify(saved)
+ store('readerPositions',JSON.stringify(saved))
 }
 window.addEventListener('pagehide',savePos)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos()})
 main.addEventListener('scroll',()=>{
+ rememberViewport()
  const y=main.scrollTop
  if(y<40||y<lastTop-4)header.classList.remove('quiet')
  else if(y>lastTop+6&&!box.open)header.classList.add('quiet')
@@ -205,9 +294,9 @@ function width(w){
  w=Math.max(220,Math.min(420,Math.round(w)))
  body.style.setProperty('--rail',w+'px')
  grip.setAttribute('aria-valuenow',w)
- localStorage.readerWidth=w
+ store('readerWidth',String(w))
 }
-width(+localStorage.readerWidth||292)
+width(+stored('readerWidth')||292)
 grip.setAttribute('aria-valuemin',220);grip.setAttribute('aria-valuemax',420)
 let resizing
 grip.onpointerdown=e=>{
@@ -252,9 +341,7 @@ document.onkeydown=e=>{
  }
  if(key==='f'){immersive(!body.classList.contains('immersive'));return}
  if(key==='['||key===']'){
-  const foot=$('footer')
-  const link=key==='['?foot.firstElementChild:foot.lastElementChild
-  if(link.matches('button'))link.click()
+  $(key==='['?'footer .prev':'footer .next')?.click()
   return
  }
  const act=Object.keys(shortcuts).find(a=>shortcuts[a].toLowerCase()===key)

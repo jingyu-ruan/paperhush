@@ -14,12 +14,41 @@ const themes=[
 const fonts=['InterReader,ReaderSans,ExtraSans,var(--ui)','LoraReader,ReaderSerif,ExtraSerif,var(--song)']
 const sizeLimits=[12,26]
 const initialPrefs={theme:0,size:18,font:0,bg:0,autoLeading:true,leading:1.85,measure:39,weight:400}
-const previousPrefs=JSON.parse(localStorage.paperPrefs||'{}')
-let prefs={...initialPrefs,...previousPrefs}, recent=JSON.parse(localStorage.paperRecent||'[]'), stars=JSON.parse(localStorage.paperStars||'[]')
-prefs.size=Math.min(sizeLimits[1],Math.max(sizeLimits[0],prefs.size))
-if(previousPrefs.autoLeading===undefined && previousPrefs.leading!=null && previousPrefs.leading!==1.95)prefs.autoLeading=false
-// Migrate the former calligraphic option to the book face once.
-if(prefs.font===2){prefs.font=1;prefs.weight=prefs.kaiWeight||400}
+// Keep storage failures local to the affected key. Browsing still works without storage.
+const volatileState=new Map()
+function stored(key){
+ if(volatileState.has(key))return volatileState.get(key)
+ try{return localStorage.getItem(key)}catch{return null}
+}
+function store(key,value){
+ try{localStorage.setItem(key,value);volatileState.delete(key)}
+ catch{volatileState.set(key,value)}
+}
+function loadJSON(key){
+ try{return JSON.parse(stored(key))}catch{return null}
+}
+function paths(key){
+ const a=loadJSON(key)
+ return Array.isArray(a)?[...new Set(a.filter(p=>typeof p==='string'&&p))]:[]
+}
+function loadPrefs(){
+ const source=loadJSON('paperPrefs')||{}
+ const next={...initialPrefs}
+ for(const key of Object.keys(next)){
+  if(typeof source[key]===typeof next[key])next[key]=source[key]
+ }
+ if(source.autoLeading===undefined&&Number.isFinite(source.leading)&&source.leading!==1.95)next.autoLeading=false
+ if(next.font===2){next.font=1;next.weight=Number.isFinite(source.kaiWeight)?source.kaiWeight:400}
+ for(const [key,min,max] of [['size',...sizeLimits],['weight',300,600],['leading',1.5,2.3],['measure',28,46]]){
+  const value=Math.max(min,Math.min(max,next[key]))
+  next[key]=key==='leading'?+value.toFixed(2):Math.round(value)
+ }
+ if(!Number.isInteger(next.theme)||!themes[next.theme])next.theme=0
+ if(!Number.isInteger(next.font)||!fonts[next.font])next.font=0
+ if(!Number.isInteger(next.bg)||next.bg<0||next.bg>(next.theme===3?3:4))next.bg=0
+ return next
+}
+let prefs=loadPrefs(),recent=paths('paperRecent'),stars=paths('paperStars')
 let docs=[],cur,tab=0,month,raw='',pool=[]
 const mobile=matchMedia('(max-width:760px)')
 const md=markdownit({html:false,typographer:false})
@@ -106,20 +135,24 @@ function showPicture(image,caption){
 md.renderer.rules.table_open=()=>'<div class="table"><table>'
 md.renderer.rules.table_close=()=>'</table></div>'
 function backgrounds(){return prefs.theme===3?['#202223','#141414','#212938','#302720']: [themes[prefs.theme][1],'#fff','#faf0d9','#e8f1e7','#e8eff6']}
-function apply(){
- delete prefs.progress
+function apply(changed){
+ if(changed){
+  const latest=loadPrefs()
+  for(const k of changed)latest[k]=prefs[k]
+  prefs=latest
+ }
  let s=document.body.style
  ;['paper','side','ink','mute','gold','white'].forEach((k,i)=>s.setProperty('--'+k,themes[prefs.theme][i+1]))
  s.setProperty('--paper',backgrounds()[prefs.bg]);s.setProperty('--size',prefs.size/16+'rem');s.setProperty('--font',fonts[prefs.font])
  s.setProperty('--weight',prefs.weight)
  setType()
  document.body.classList.toggle('serif',prefs.font===1)
- localStorage.paperPrefs=JSON.stringify(prefs)
+ if(changed||stored('paperPrefs')===null||loadJSON('paperPrefs')?.font===2)store('paperPrefs',JSON.stringify(prefs))
 }
 function parse(x,i){
  let diary=x.path.startsWith('entries/'),date=diary?x.path.split('/').pop().slice(0,10):x.md.match(/\b20\d\d-\d\d-\d\d\b/)?.[0]||''
  let topic=x.path.split('/')[1],group=diary?date.slice(0,7):topics[topic]||topic
- let title=x.md.match(/^# +(.+)/)?.[1].trim(),body=x.md.replace(/^# +.*\n/,'').trim()
+ let title=x.md.match(/^# +(.+)/)?.[1].trim(),body=x.md.replace(/^# +[^\r\n]*(?:\r?\n|$)/,'').trim()
  let auto=!title||/^\d{4}\s*[-年]/.test(title)
  if(auto)title=x.displayTitle||body.replace(/^[#> *]+/,'').split(/[，。！？\n]/).find(s=>s.length>4)?.slice(0,16)||date||topic
  return {...x,i,date,title,body,group,tab:diary?0:1,featured:diary?!auto:x.featured}
@@ -229,7 +262,8 @@ function sidebar(locate=false,smooth=false){
  if(locate&&active)centerRow(active,smooth)
 }
 function head(){
- $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',(cur.tab?'札记':'日记')+'　/　'+esc(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月'),'crumb','定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
+ const crumb=(cur.tab?'札记':'日记')+'　/　'+(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月')
+ $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',esc(crumb),'crumb',crumb+'，定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
 }
 function refreshFooter(){
  const foot=$('footer')
@@ -243,7 +277,10 @@ function footerHTML(d){
  const group=term&&searchHit(d,term)?ordered.filter(x=>searchHit(x,term)):ordered
  const i=group.findIndex(x=>x.path===d.path)
  if(i<0)return '<footer></footer>'
- return '<footer>'+(i?btn('read:'+group[i-1].i,svg('ChevronLeft')+'<span>'+esc(group[i-1].title)+'</span>'):'<span></span>')+(group[i+1]?btn('read:'+group[i+1].i,'<span>'+esc(group[i+1].title)+'</span>'+svg('ChevronRight')):'')+'</footer>'
+ const prev=group[i-1],next=group[i+1]
+ const left=prev?btn('read:'+prev.i,svg('ChevronLeft')+'<span>'+esc(prev.title)+'</span>','prev'):'<span></span>'
+ const right=next?btn('read:'+next.i,'<span>'+esc(next.title)+'</span>'+svg('ChevronRight'),'next'):''
+ return '<footer>'+left+right+'</footer>'
 }
 function read(d,keep=false,source){
  const term=q.value.trim().toLowerCase()
@@ -255,8 +292,10 @@ function read(d,keep=false,source){
  if(!keep&&document.activeElement===q)q.blur()
  if(!term&&!keep&&cur===d){dismissPanel();toggleMobileOff();q.value='';tab=d.tab;sidebar(true,true);return}
  const turn=source?.closest('footer'), direct=source?.closest('#list')&&!q.value
- const dir=turn?(source===turn.firstElementChild?-1:1):0
- cur=d;if(!keep)tab=d.tab;recent=[d.path,...recent.filter(p=>p!==d.path)].slice(0,100);localStorage.paperRecent=JSON.stringify(recent)
+ const dir=turn?(source.classList.contains('prev')?-1:1):0
+ cur=d;if(!keep)tab=d.tab
+ recent=[d.path,...paths('paperRecent').filter(p=>p!==d.path)].slice(0,100)
+ store('paperRecent',JSON.stringify(recent))
  if(!keep){dismissPanel();toggleMobileOff();main.scrollTop=0}
  document.title=d.title;if(!keep)head();sidebar(!keep,smooth)
  header.classList.remove('quiet')
@@ -270,24 +309,30 @@ function read(d,keep=false,source){
  if(term){
   findInArticle(term)
  }else settleReading(saved[d.path])
- lastTop=main.scrollTop;hideNote()
+ lastTop=main.scrollTop
+ lastSavedTop=term?null:lastTop
+ hideNote();rememberViewport()
  if(!keep&&!term&&!main.scrollTop){
   reveal($('h1'),0,0,false,180);reveal($('.meta'),0,0,false,180)
   reveal($('.prose'),dir*20,direct?-6:0,false,220)
  }
- document.querySelectorAll('article a').forEach(a=>{
- let href=a.getAttribute('href')
- if(/^#(note|ref)-/.test(href)){
-  a.onclick=e=>{e.preventDefault();jump(document.getElementById(href.slice(1)))};return
- }
- if(/^https?:/i.test(href)){a.target='_blank';a.rel='noreferrer';return}
- resolveLink(a,d,href)
+ bindLinks($('article'),d)
+}
+function bindLinks(root,d){
+ root.querySelectorAll('a[href]').forEach(a=>{
+  const href=a.getAttribute('href')
+  if(/^#(note|ref)-/.test(href)){
+   a.onclick=e=>{e.preventDefault();jump(document.getElementById(href.slice(1)))};return
+  }
+  if(/^https?:/i.test(href)){a.target='_blank';a.rel='noreferrer';return}
+  resolveLink(a,d,href)
  })
 }
 function random(){
  if(!pool.length)pool=docs.filter(d=>d.tab===tab&&d!==cur&&!recent.slice(0,3).includes(d.path))
  if(!pool.length)pool=docs.filter(d=>d.tab===tab&&d!==cur)
- read(pool.splice(Math.floor(Math.random()*pool.length),1)[0]||docs[0])
+ if(pool.length)read(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
+ else if(!cur)read(docs[0])
 }
 // A fading snapshot never receives focus, pointer events or live updates.
 let outgoing
@@ -551,6 +596,51 @@ function calendarStep(v){
  dayList='';month=v;calendar(dir)
 }
 function lookup(paths){return paths.map(p=>docs.find(d=>d.path===p)).filter(Boolean)}
+function paintStars(){
+ if(!cur)return
+ const b=$('header [data-act=star]'),marked=stars.includes(cur.path)
+ b.classList.toggle('marked',marked)
+ b.setAttribute('aria-label',marked?'取消收藏':'收藏')
+ if(box.open&&box.dataset.panel==='stars'){
+  const y=box.scrollTop
+  showCollection();box.scrollTop=y
+ }
+}
+// Persist an explicit add/remove, never a stale tab's copy of the entire list.
+let pendingStars=0
+function changeStar(path){
+ const add=!stars.includes(path)
+ const update=items=>[...(add?[path]:[]),...items.filter(p=>p!==path)]
+ stars=update(stars);paintStars()
+ pendingStars++
+ let committed=false
+ function commit(){
+  if(committed)return
+  committed=true
+  const items=update(paths('paperStars'))
+  store('paperStars',JSON.stringify(items))
+  pendingStars--
+  if(!pendingStars){stars=items;paintStars()}
+ }
+ if(navigator.locks){
+  navigator.locks.request('paperStars',commit).catch(commit)
+ }else commit()
+}
+window.addEventListener('storage',e=>{
+ if(!e.key||e.key==='paperStars'){
+  if(!pendingStars){stars=paths('paperStars');paintStars()}
+ }
+ if(!e.key||e.key==='paperRecent'){
+  recent=paths('paperRecent')
+  if(box.open&&box.dataset.panel==='recent')dialog('历史',rows(lookup(recent)))
+ }
+ if(!e.key||e.key==='paperPrefs'){
+  const anchor=position()
+  prefs=loadPrefs();apply();settleReading(anchor)
+  if(box.open&&box.dataset.panel==='style')refreshSettings()
+ }
+ if(!e.key||e.key==='readerPositions')saved=loadPositions()
+})
 function showCollection(){
  const savedDocs=lookup(stars)
  const featured=docs.filter(d=>d.featured&&!stars.includes(d.path))
@@ -584,13 +674,11 @@ function action(act,source,hover=false){
  case 'random':random();break
  case 'stars':showCollection();break
  case 'recent':dialog('历史',rows(lookup(recent)));break
- case 'star':stars=stars.includes(cur.path)?stars.filter(p=>p!==cur.path):[cur.path,...stars];localStorage.paperStars=JSON.stringify(stars)
- const marked=source.classList.toggle('marked')
- source.setAttribute('aria-label',marked?'取消收藏':'收藏');tip(source)
+ case 'star':changeStar(cur.path)
  motion(source.firstElementChild,[{scale:1},{scale:1.13},{scale:1}],180);break
  case 'calendar':if(tab)sortPanel();else{dayList='';month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog('日历',rows([]))}break
  case 'order':
-  order=v;recentSnapshot=null;localStorage.memoOrder=v
+  order=v;recentSnapshot=null;store('memoOrder',v)
   dismissPanel();renderedDocs=null;sidebar();list.scrollTop=0
   if(cur.tab)refreshFooter()
   break
@@ -600,9 +688,9 @@ function action(act,source,hover=false){
  case 'clearMatches':clearMatches();break
  case 'day':toggleDay(v,source);break
  case 'month':calendarStep(v);box.querySelector('[aria-label="'+source.getAttribute('aria-label')+'"]')?.focus({preventScroll:true});break
- case 'autoLeading':prefs.autoLeading=!prefs.autoLeading;apply();settleReading(anchor);refreshSettings();break
+ case 'autoLeading':prefs.autoLeading=!prefs.autoLeading;apply(['autoLeading','leading']);settleReading(anchor);refreshSettings();break
  case 'theme':prefs.bg=0
- case 'font':prefs[a]=+v;apply();settleReading(anchor);refreshSettings();break
+ case 'font':prefs[a]=+v;apply(a==='theme'?['theme','bg']:[a]);settleReading(anchor);refreshSettings();break
  case 'preset':{const [,k,n]=act.split(':');adjust(k,+n,true);break}
  case 'style':settings();break
  case 'retry':sync()
@@ -646,12 +734,14 @@ async function sync(){
  if(syncing)return
  syncing=true
  try{
- let r=await fetch('articles.json',{cache:'no-store'});if(r.status===404)r=await fetch('example.json');if(!r.ok)throw Error()
+ let r=await fetch('articles.json',{cache:'no-store'})
+ if(r.status===404&&!cur)r=await fetch('example.json')
+ if(!r.ok)throw Error('Index request failed: '+r.status)
  let s=await r.text();if(s===raw)return
  let next=JSON.parse(s).sort((a,b)=>a.path.startsWith('entries/')&&b.path.startsWith('entries/')?b.path.localeCompare(a.path):a.path.localeCompare(b.path)).map(parse)
  if(!next.length)throw Error()
  updateIndex(next);raw=s
- }catch(e){console.error(e);if(!cur)$('article').innerHTML=btn('retry','重新加载')}finally{syncing=false}
+ }catch{console.error('文章索引载入失败');if(!cur)$('article').innerHTML=btn('retry','重新加载')}finally{syncing=false}
 }
 preloadReader()
 apply()
