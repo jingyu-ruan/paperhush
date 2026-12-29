@@ -66,7 +66,10 @@ function loadStars(){
 }
 let prefs=loadPrefs(),recent=paths('paperRecent'),stars=loadStars()
 let docs=[],cur,tab=0,month,raw='',pool=[]
-const mobile=matchMedia('(max-width:760px)')
+// Leave room for 540px of prose, two 44px gutters and a scrollbar.
+const readingRoom=644
+let railWidth=Math.max(220,Math.min(420,Math.round(+stored('readerWidth')||292)))
+let drawer=false
 const md=markdownit({html:false,typographer:false})
 // Only hydrate media in the visible article. Indexing, footnote probes and random excerpts stay offline.
 md.renderer.rules.image=(tokens,i)=>{
@@ -310,24 +313,26 @@ function read(d,keep=false,source){
  const smooth=!!cur&&!keep
  clearMatches();recordRoute(d)
  if(!keep&&document.activeElement===q)q.blur()
- if(!term&&!keep&&cur===d){dismissPanel();toggleMobileOff();q.value='';tab=d.tab;sidebar(true,true);return}
+ if(!term&&!keep&&cur===d){dismissPanel();closeDrawer();q.value='';tab=d.tab;sidebar(true,true);return}
+ if(!keep||term)setLookup(!!term)
  const turn=source?.closest('footer'), direct=source?.closest('#list')&&!q.value
  const dir=turn?(source.classList.contains('prev')?-1:1):0
  cur=d;if(!keep)tab=d.tab
  recent=[d.path,...paths('paperRecent').filter(p=>p!==d.path)].slice(0,100)
  store('paperRecent',JSON.stringify(recent))
- if(!keep){dismissPanel();toggleMobileOff();main.scrollTop=0}
+ if(!keep){dismissPanel();closeDrawer();main.scrollTop=0}
  document.title=d.title;if(!keep)head();sidebar(!keep,smooth)
  header.classList.remove('quiet')
  header.querySelectorAll('button').forEach(tip)
  let date=displayDate(d)
  let weekday=d.date&&!d.tab?'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
- let count=d.body.match(/[\p{Script=Han}]|[a-z0-9]+/giu)?.length||0
- $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,count+' 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
+ $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,'0 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
+ $('.meta > span:last-child').textContent=visibleCount($('.prose'))+' 字'
  preparePictures($('.prose'),d)
  composeArticle(d.tab,!!term)
  if(term){
   findInArticle(term)
+  if(!keep)main.focus({preventScroll:true})
  }else settleReading(saved[d.path])
  lastTop=main.scrollTop
  lastSavedTop=term?null:lastTop
@@ -583,18 +588,28 @@ box.addEventListener('keydown',e=>{
   else if(top+target.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=top+target.offsetHeight-menu.clientHeight
  }
 })
-function toggleMobileOff(){if(mobile.matches)toggle(false)}
+function closeDrawer(){if(drawer)toggle(false)}
 function syncSide(){
- const shown=mobile.matches?document.body.classList.contains('show'):!document.body.classList.contains('hide')
+ const shown=drawer?document.body.classList.contains('show'):!document.body.classList.contains('hide')
  $('aside').inert=!shown
- $('main').inert=mobile.matches&&shown
+ $('main').inert=drawer&&shown
 }
-mobile.addEventListener('change',syncSide);syncSide()
+function fitSide(){
+ const next=innerWidth-railWidth<readingRoom
+ if(next!==drawer){
+  drawer=next
+  document.body.classList.toggle('drawer',drawer)
+  document.body.classList.remove('show')
+ }
+ $('#resize').setAttribute('aria-valuemax',Math.max(220,Math.min(420,innerWidth-readingRoom)))
+ syncSide()
+}
+window.addEventListener('resize',fitSide);fitSide()
 // Keep the first visible paragraph at the same reading position as the column reflows.
 let anchorFrame
 function holdParagraph(){
  cancelAnimationFrame(anchorFrame)
- if(mobile.matches||main.scrollTop<10)return
+ if(drawer||main.scrollTop<10)return
  const top=$('header').getBoundingClientRect().bottom
  const node=Array.from(document.querySelectorAll('.prose > *')).find(el=>el.getBoundingClientRect().bottom>top)
  if(!node)return
@@ -610,7 +625,7 @@ function holdParagraph(){
  anchorFrame=requestAnimationFrame(adjust)
 }
 for(const name of ['wheel','touchstart','keydown'])main.addEventListener(name,()=>cancelAnimationFrame(anchorFrame),{passive:true})
-function toggle(force){holdParagraph();document.body.classList.toggle(mobile.matches?'show':'hide',force===undefined?undefined:mobile.matches?force:!force);syncSide()}
+function toggle(force){holdParagraph();document.body.classList.toggle(drawer?'show':'hide',force===undefined?undefined:drawer?force:!force);syncSide()}
 function calendarStep(v){
  const dir=v>month?1:-1
  dayList='';month=v;calendar(dir)
@@ -655,8 +670,8 @@ function showCollection(){
  const featured=docs.filter(d=>d.featured&&!stars.includes(d.path))
  const section=(name,items,empty)=>'<section class="collection"><h2>'+name+'<small>'+items.length+'</small></h2>'+
   (items.length?rows(items):'<p>'+empty+'</p>')+'</section>'
- dialog('收藏与精选',section('我的收藏',savedDocs,'点击文章顶部的书签即可收藏')+
-  section('精选文章',featured,'精选文章都已收进我的收藏'))
+ dialog('收藏与精选',section('我的收藏',savedDocs,'用文首书签收藏文章')+
+  section('精选文章',featured,docs.some(d=>d.featured)?'已全部收藏':'暂无精选'))
 }
 function action(act,source,hover=false){
  let [a,v]=act.split(':')
@@ -677,7 +692,7 @@ function action(act,source,hover=false){
  switch(a){
  case 'read':pool=[];read(docs.find(d=>d.i===+v),false,source);break
  case 'close':dismissPanel();break
- case 'side':toggle(mobile.matches?!document.body.classList.contains('show'):document.body.classList.contains('hide'));break
+ case 'side':toggle(drawer?!document.body.classList.contains('show'):document.body.classList.contains('hide'));break
  case 'locate':q.value='';clearMatches();tab=cur.tab;toggle(true);sidebar(true,true);break
  case 'tab':if(tab===+v)return;tab=+v;pool=[];sidebar();break
  case 'random':random();break

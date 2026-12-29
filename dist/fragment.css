@@ -1,6 +1,4 @@
 nav [data-act=random]{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-nav [data-act=random] svg{overflow:visible}
-nav [data-act=random] g{transform-box:fill-box;transform-origin:center}
 nav .holding::before{content:"";position:absolute;inset:0;margin:auto;width:32px;height:32px;border-radius:50%;background:conic-gradient(var(--gold) var(--arc),transparent 0);mask:radial-gradient(transparent 62%,black 64%);animation:trace-ring .5s linear forwards}
 @property --arc{syntax:"<angle>";initial-value:0deg;inherits:false}
 @keyframes trace-ring{to{--arc:360deg}}
@@ -16,4 +14,4 @@ nav .holding::before{content:"";position:absolute;inset:0;margin:auto;width:32px
 #fragment .credit span{overflow-wrap:anywhere}
 #fragment .credit:is(:hover,:focus-visible){color:var(--ink)}
 ::highlight(excerpt){background-color:color-mix(in srgb,var(--gold) 24%,transparent)}
-@media(prefers-reduced-motion:reduce){#fragment[open],nav .holding svg,nav .holding::before{animation:none}#fragment .credit{transition:none}}
+@media(prefers-reduced-motion:reduce){#fragment[open],nav .holding::before{animation:none}nav .holding{background:var(--tint)}#fragment .credit{transition:none}}

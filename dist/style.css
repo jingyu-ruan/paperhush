@@ -61,7 +61,6 @@ dialog::backdrop{background:#19171226}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}
 .empty{padding:18px 10px;color:var(--mute);font-size:.9rem}
 @media(max-width:760px){
-aside{position:fixed;z-index:5;width:min(320px,86vw)}
 body{--bar-control:40px}
 header{min-height:56px;padding:0 10px}
 article{width:min(var(--measure),calc(100% - 42px));margin-top:26px}
@@ -95,16 +94,13 @@ summary svg{transition:transform var(--t180) var(--ease)}
 details.closing summary svg{transform:rotate(-90deg)}
 .fold{overflow:clip}
 aside{flex-shrink:0;transition:margin-left var(--slide),transform var(--slide),background-color var(--t180),color var(--t180),visibility 0s}
-@media(min-width:761px){
- .hide aside{margin-left:calc(-1 * var(--rail));visibility:hidden;transition-delay:0s,0s,0s,0s,var(--t280)}
- #shade{display:none}
-}
-@media(max-width:760px){
- aside{transform:translateX(-100%);visibility:hidden;transition-delay:0s,0s,0s,0s,var(--t280)}
- .show aside{transform:none;visibility:visible;transition-delay:0s}
- #shade{position:fixed;inset:0;background:#18151045;z-index:3;opacity:0;pointer-events:none;transition:opacity var(--t220)}
- .show #shade{opacity:1;pointer-events:auto}
-}
+body:not(.drawer) aside{position:relative}
+body:not(.drawer).hide aside{margin-left:calc(-1 * var(--rail));visibility:hidden;transition-delay:0s,0s,0s,0s,var(--t280)}
+body:not(.drawer) #shade,.drawer #resize{display:none}
+.drawer aside{position:fixed;z-index:5;width:min(320px,86vw);transform:translateX(-100%);visibility:hidden;transition-delay:0s,0s,0s,0s,var(--t280)}
+.drawer.show aside{box-shadow:0 4px 24px #1c180f12;transform:none;visibility:visible;transition-delay:0s}
+.drawer #shade{position:fixed;inset:0;background:#18151045;z-index:3;opacity:0;pointer-events:none;transition:opacity var(--t220)}
+.drawer.show #shade{opacity:1;pointer-events:auto}
 main{overflow-x:hidden}
 dialog{overflow-x:hidden}
 dialog[open]::backdrop{animation:shade var(--t180)}
@@ -118,7 +114,6 @@ dialog[open]::backdrop{animation:shade var(--t180)}
  *,*::before,*::after,dialog::backdrop{transition:none!important;animation:none!important}
 }
 body{--rail:292px}
-@media(min-width:761px){aside{position:relative}}
 #resize{position:absolute;right:-4px;top:0;width:9px;height:100%;touch-action:none;cursor:col-resize;z-index:5}
 #resize:after{content:"";position:absolute;inset:12px 4px;background:transparent;transition:background var(--t180)}
 #resize:hover:after,#resize:focus-visible:after,.resizing #resize:after{background:var(--line)}
@@ -175,10 +170,8 @@ dialog::backdrop{background:transparent}
 .palette i{display:block;border-radius:var(--round);width:32px;height:32px;box-shadow:inset 0 0 0 1px var(--line)}
 .palette.chosen{outline:1.5px solid var(--gold)}
 @media(max-width:760px){
- #resize{display:none}
  #list .row,dialog .row,summary{min-height:44px}
  #list .row{font-size:15px}
- aside{box-shadow:0 4px 24px #1c180f12}
 }
 @media(min-width:761px) and (pointer:coarse){nav button{gap:2px;font-size:12px}nav svg{width:14px}}
 
@@ -238,6 +231,8 @@ dialog .row:last-child{margin:0}
 .automatic:hover,.automatic:focus-visible{color:var(--gold);background:transparent;text-decoration:underline dotted;text-underline-offset:4px}
 .field>span{white-space:nowrap}
 .field input[type=number]{width:46px;flex:none;text-align:right;appearance:textfield;font-variant-numeric:tabular-nums;border-radius:var(--radius-sm);padding:0 3px;font-size:14px}
+.measure-value{gap:0;justify-content:space-between;font-size:12px;color:var(--mute)}
+.field .measure-value input[type=number]{width:22px;padding:0;text-align:center;color:var(--ink)}
 .field input::-webkit-inner-spin-button,.field input::-webkit-outer-spin-button{appearance:none}
 .field input[type=number]:hover,.field input[type=number]:focus{background:var(--tint)}
 .field input:focus-visible{outline:1px solid var(--gold)!important}
@@ -337,7 +332,7 @@ footer button.next:hover svg{transform:translateX(3px)}
 .collection small{font-size:12px;font-variant-numeric:tabular-nums}
 .collection p{font-size:13px;color:var(--mute);margin:4px 10px}
 .collection+.collection{margin-top:20px}
-.no-hits{padding:14px 8px;overflow-wrap:anywhere;line-height:1.75}
+.no-hits{text-align:center;padding:24px 8px;overflow-wrap:anywhere;line-height:1.75}
 .no-hits mark,.result small mark{font-weight:550;color:var(--ink)}
 .no-hits button{display:block;margin:5px auto 0;color:var(--gold);font-weight:550}
 .matched-url{display:block;font:13px/1.6 var(--ui);color:var(--mute);overflow-wrap:anywhere}
@@ -373,9 +368,7 @@ footer button.next:hover svg{transform:translateX(3px)}
 ::selection{background:#ebdba9;color:#302c22;text-shadow:none}
 .wheat-end{font-size:var(--size);white-space:nowrap;user-select:none;pointer-events:none}
 .wheat-end::before{content:"\2060"}
-.wheat-end svg{width:.77778em;height:.77778em;margin-inline-start:.16em;vertical-align:-.02em}
-.no-hits{text-align:center}
-.no-hits::before{content:"";display:block;width:64px;height:64px;margin:14px auto 16px;background:url("collapse.svg") center/contain no-repeat}
+.wheat-end::after{content:"";display:inline-block;background:url("mailang-20.svg") center/contain no-repeat;width:.77778em;height:.77778em;margin-inline-start:.16em;vertical-align:-.02em}
 
 .month .period{display:flex;justify-content:center;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
 .period-part{position:relative}

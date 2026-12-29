@@ -116,6 +116,7 @@
   if(!current){missingLink();return}
   q.value='';clearMatches()
   read(current)
+  setLookup(true)
   cancelAnimationFrame(anchorFrame);reflowTicket++
   const paragraphs=[...document.querySelectorAll('.prose p')].filter(p=>!p.closest('.notes'))
   const p=paragraphs[index]
@@ -146,9 +147,7 @@
   const shortcut=e.shiftKey&&e.key.toLowerCase()==='r'
   if(!sheet.open){
    if(!cur||e.repeat)return
-   if(e.target===q&&e.key==='Enter'&&q.value.trim()==='。'){
-    q.value='';q.oninput()
-   }else if(!shortcut||e.target.closest('input,textarea,select,[contenteditable]'))return
+   if(!shortcut||e.target.closest('input,textarea,select,[contenteditable]'))return
    e.preventDefault();e.stopImmediatePropagation();open();return
   }
   e.stopImmediatePropagation()
@@ -182,44 +181,16 @@
   if(source.contains(e.target))exit(true)
   else show(1)
  }
- // Collision study I, 160%. Keep the same 51 samples and 38% contact point.
  const holdMs=500
- const symbol=dice.querySelector('svg')
- const pieces=[...symbol.children]
- const group=(...parts)=>{
-  const g=document.createElementNS(symbol.namespaceURI,'g')
-  g.append(...parts);symbol.append(g)
-  return g
- }
- const edge=document.createElementNS(symbol.namespaceURI,'path')
- edge.setAttribute('d','M10 6l-1.5 1.5q-1.2 1.2 0 2.4l4.85 5q1.45 1.45 2.8 0l1.77-.9')
- edge.setAttribute('opacity','0')
- const back=group(pieces[1],pieces[4],pieces[5],edge)
- const front=group(pieces[0],pieces[2],pieces[3])
- pieces[0].style.fill='var(--paper)'
- const collision=[back,front].map((target,j)=>{
-  const frames=Array.from({length:51},(_,n)=>{
-   const t=n/50
-   const pull=t<.38?Math.sin(Math.PI*t/.38):.38*Math.sin(Math.PI*(t-.38)/.62)
-   const shift=(j?-1:1)*1.6*pull
-   return {transform:'translate('+2.4*shift+'px,'+(-1.6*shift)+'px) rotate('+15*shift+'deg)'}
-  })
-  return {target,frames}
- })
- collision.push({target:edge,frames:[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.8},{opacity:0}]})
- let running=[]
  let timer,down,held=false
  function cancel(){
   clearTimeout(timer);down=null;dice.classList.remove('holding')
-  for(const animation of running)animation.cancel()
-  running=[]
  }
  dice.onpointerdown=e=>{
   if(e.button!==0||!e.isPrimary||!cur)return
   cancel();held=false;down=e
   dice.setPointerCapture(e.pointerId)
   dice.classList.add('holding')
-  if(!reduced.matches)running=collision.map(({target,frames})=>target.animate(frames,holdMs))
   dismissHint()
   timer=setTimeout(()=>{held=true;cancel();open(true)},holdMs)
  }

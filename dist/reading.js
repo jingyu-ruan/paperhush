@@ -130,7 +130,7 @@ function* occurrences(text,words){
  }
 }
 // Inline emphasis and links do not break a sentence. Paragraphs and table cells do.
-function textRuns(root,visit){
+function textRuns(root,visit,skipNotes=false){
  let nodes=[],text=''
  function flush(){
   if(text.trim())visit(text,nodes)
@@ -142,6 +142,7 @@ function textRuns(root,visit){
     nodes.push({n,start:text.length})
     text+=n.data
    }else if(n.nodeType===1){
+    if(skipNotes&&n.tagName==='SUP')continue
     const boundary=n.matches('p,div,br,li,pre,td,th,h1,h2,h3,h4,h5,h6,blockquote,figure,figcaption,.matched-url')
     if(boundary)flush()
     walk(n)
@@ -150,6 +151,14 @@ function textRuns(root,visit){
   }
  }
  walk(root);flush()
+}
+// Count rendered labels and note bodies before search adds URL hints.
+function visibleCount(root){
+ let count=0
+ textRuns(root,text=>{
+  count+=text.match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{M}\p{N}])+/gu)?.length||0
+ },true)
+ return count
 }
 function highlight(root,words){
  const groups=[]
@@ -310,8 +319,25 @@ window.addEventListener('resize',()=>{
  rememberViewport()
 })
 let saveTimer,lastTop=0,lastSavedTop=0
+// A lookup stays temporary even after closing the finder. Only a reader's
+// scroll, not a reflow or scrollIntoView, should replace the saved paragraph.
+let lookupOnly=false,lookupIntent
+function setLookup(active){
+ lookupOnly=active;lookupIntent=null
+}
+function resumeOnScroll(e){
+ if(!lookupOnly||e.defaultPrevented||e.ctrlKey||e.metaKey)return
+ if(e.type==='keydown'){
+  if(!['PageDown','PageUp','Home','End','ArrowDown','ArrowUp',' '].includes(e.key))return
+  if(e.target.closest('aside,input,textarea,select,dialog,[contenteditable]')||e.key===' '&&e.target.closest('button'))return
+ }else if(e.type.startsWith('pointer')&&(!e.buttons||e.target!==main))return
+ lookupIntent={top:main.scrollTop,until:performance.now()+1000}
+}
+for(const type of ['wheel','touchmove','pointerdown','pointermove'])main.addEventListener(type,resumeOnScroll,{passive:true})
+window.addEventListener('keydown',resumeOnScroll)
 function savePos(){
  clearTimeout(saveTimer)
+ if(lookupOnly)return
  // Closing an idle tab must not erase another tab's newer position.
  if(!cur||main.scrollTop===lastSavedTop)return
  lastSavedTop=main.scrollTop
@@ -326,6 +352,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos()})
 main.addEventListener('scroll',()=>{
  rememberViewport()
  const y=main.scrollTop
+ if(lookupOnly&&lookupIntent?.until>performance.now()&&y!==lookupIntent.top)lookupOnly=false
  if(y<40||y<lastTop-4)header.classList.remove('quiet')
  else if(y>lastTop+6&&!box.open)header.classList.add('quiet')
  if(Math.abs(y-lastTop)>4)lastTop=y
@@ -337,20 +364,21 @@ function immersive(on){
  if(on===body.classList.contains('immersive'))return
  if(on)wasHidden=body.classList.contains('hide')
  body.classList.toggle('immersive',on)
- toggle(on?false:!mobile.matches&&!wasHidden)
+ toggle(on?false:!drawer&&!wasHidden)
  header.classList.toggle('quiet',on)
 }
 main.ondblclick=e=>{
  if(e.target.matches('main,article,.prose')&&!getSelection().toString())immersive(!body.classList.contains('immersive'))
 }
 function width(w){
- w=Math.max(220,Math.min(420,Math.round(w)))
+ const limit=drawer?420:Math.min(420,innerWidth-readingRoom)
+ railWidth=w=Math.max(220,Math.min(limit,Math.round(w)))
  body.style.setProperty('--rail',w+'px')
  grip.setAttribute('aria-valuenow',w)
  store('readerWidth',String(w))
 }
-width(+stored('readerWidth')||292)
-grip.setAttribute('aria-valuemin',220);grip.setAttribute('aria-valuemax',420)
+width(railWidth)
+grip.setAttribute('aria-valuemin',220)
 let resizing
 grip.onpointerdown=e=>{
  grip.setPointerCapture(e.pointerId);resizing=position();body.classList.add('resizing')
@@ -380,7 +408,7 @@ document.onkeydown=e=>{
   else if(q.value){q.value='';sidebar();q.blur()}
   else if(e.target===q)q.blur()
   else if(body.classList.contains('immersive'))immersive(false)
-  else if(mobile.matches)toggle(false)
+  else if(drawer)toggle(false)
   return
  }
  if(e.target===q){

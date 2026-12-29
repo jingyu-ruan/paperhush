@@ -1,4 +1,5 @@
 """Optional real Chromium checks. Serve only the public sample via intercepted requests."""
+import json
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
@@ -76,6 +77,37 @@ with sync_playwright() as pw:
     assert a.evaluate("cursor") == count - 1
     a.locator('[data-act="clearMatches"]').press("Enter")
     assert a.evaluate("matches.length") == 0
+    # Stretch only the public example, in memory. Search must leave the saved
+    # paragraph intact even if the last hit scrolls to the end of the article.
+    article = json.loads((DIST / "example.json").read_text())[0]
+    article["md"] += "\n\n" + "测试段落。\n\n" * 100 + "末行命中"
+    a.bring_to_front()
+    a.route("**/articles.json", lambda route: route.fulfill(json=[article]))
+    a.reload()
+    a.wait_for_selector("h1")
+    a.evaluate("document.fonts.ready")
+    a.mouse.move(800, 400)
+    a.mouse.wheel(0, 1750)
+    a.wait_for_function("() => saved[cur.path]?.[0] > 10")
+    previous = a.evaluate("saved[cur.path][0]")
+    a.locator("#q").fill("末行命中")
+    a.keyboard.press("Enter")
+    a.wait_for_function("() => main.scrollTop > 2500")
+    a.keyboard.press("Escape")
+    a.reload()
+    a.wait_for_selector("h1")
+    a.evaluate("document.fonts.ready")
+    a.wait_for_function("i => position()?.[0] === i", arg=previous)
+    a.locator("#q").fill("。")
+    a.keyboard.press("Enter")
+    a.wait_for_function("() => matches.length > 100 && document.activeElement === main")
+    a.keyboard.press("PageDown")
+    a.wait_for_function("i => saved[cur.path]?.[0] > 0 && saved[cur.path][0] !== i", arg=previous)
+    a.keyboard.press("Escape")
+    for width in (760, 761, 935, 936, 1280):
+        a.set_viewport_size({"width": width, "height": 800})
+        a.wait_for_function("w => drawer === (w < 936)", arg=width)
+        assert a.locator("article").bounding_box()["width"] >= 540
     assert not errors, errors
     browser.close()
     print("Chromium checks passed")

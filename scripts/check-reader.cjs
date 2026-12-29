@@ -27,6 +27,9 @@ try {
     docs=fixtures.map(parse)
     const button=act=>document.querySelector('[data-act="'+act+'"]')
     assert.ok(body.classList.contains('windows-ui'))
+    const proseCount=document.createElement('div')
+    proseCount.innerHTML=renderBody('字**数**[目测](https://example.org/path/123) AI 2026[^21]\\n\\n![替代](./image.png "图注")\\n\\n[^21]: 内容')
+    assert.equal(visibleCount(proseCount),10)
     read(docs[0])
     q.value='水珠';q.oninput()
     list.querySelector('.result').click()
@@ -50,6 +53,7 @@ try {
       assert.deepEqual(Array.from($('footer').querySelectorAll('button'),b=>b.dataset.act),[ids[i-1],ids[i+1]].filter(Boolean))
     }
     button('style').click()
+    assert.equal($('[data-range=measure]').getAttribute('aria-valuetext'),'约 39 字')
     assert.equal(box.querySelectorAll('button,input').length,contract.controlStops)
     for (const [key,field] of Object.entries(contract.fields))
       assert.equal(JSON.stringify(specs[key].slice(1)),JSON.stringify(field),key)

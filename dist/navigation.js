@@ -114,6 +114,7 @@ function findInArticle(term){
 }
 function stepMatch(delta){
  if(!matches.length)return
+ if(cursor>=0){savePos();setLookup(true)}
  matches[cursor]?.forEach(m=>m.classList.remove('hit'))
  cursor=(cursor+delta+matches.length)%matches.length
  const group=matches[cursor]
