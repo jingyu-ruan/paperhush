@@ -122,6 +122,86 @@ function stepMatch(delta){
  finder.querySelector('output').textContent=(cursor+1)+' / '+matches.length
  group[0].scrollIntoView({block:'center',inline:'nearest'})
 }
+// Only move focus inside an active panel. Opening a hover preview must never
+// take the caret from search, and arrowing through results must not open them.
+function panelFocus(node){
+ if(!node)return
+ node.focus({preventScroll:true})
+ node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+}
+function focusPanelStart(){
+ panelFocus(box.querySelector('[data-period=month],.order.selected,.row'))
+}
+function moveInRows(e,container){
+ const rows=[...container.querySelectorAll('button.row,button.order')]
+ const i=rows.indexOf(e.target)
+ if(i<0)return false
+ const to={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:rows.length-1}[e.key]
+ if(to===undefined)return false
+ panelFocus(rows[Math.max(0,Math.min(to,rows.length-1))])
+ if(container===box&&to<=0)box.scrollTop=0
+ return true
+}
+function calendarKeys(e){
+ const node=e.target,key=e.key
+ const fold=box.querySelector('.day-fold[data-open]')
+ const expanded=box.querySelector('.grid:not([inert]) [aria-expanded=true]')
+ if(fold&&expanded&&key==='Escape'){
+  toggleDay(dayList,expanded);panelFocus(expanded);return true
+ }
+ const rows=node.closest('.day-list,.anniversary')
+ if(rows)return moveInRows(e,rows)
+ const period=node.dataset.period
+ const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[key]
+ if(period){
+  if(key==='ArrowUp'||key==='ArrowDown'){
+   if(key==='ArrowUp')panelFocus(box.querySelector('[data-period=year]'))
+   else if(period==='year')panelFocus(box.querySelector('[data-period=month]'))
+   else{
+    const grid=box.querySelector('.grid:not([inert])')
+    panelFocus(grid.querySelector('.chosen')||grid.querySelector('button')||grid.querySelector('[data-date]'))
+   }
+   return true
+  }
+  if(!delta)return false
+  const [y,m]=month.split('-').map(Number)
+  const d=new Date(y,m-1+delta*(period==='year'?12:1),1)
+  if(d.getFullYear()>=1000&&d.getFullYear()<=9999){
+   calendarStep(monthKey(d.getFullYear(),d.getMonth()+1))
+   panelFocus(box.querySelector('[data-period="'+period+'"]'))
+  }
+  return true
+ }
+ if(!node.dataset.date)return false
+ if(node.classList.contains('multiple')&&(key==='Enter'||key===' ')){
+  if(!e.repeat){
+   if(node!==expanded)toggleDay(node.dataset.date,node)
+   panelFocus(box.querySelector('.day-list .row'))
+  }
+  return true
+ }
+ if(!delta)return false
+ const [y,m,d]=node.dataset.date.split('-').map(Number)
+ if(expanded)toggleDay(dayList,expanded)
+ if(key==='ArrowUp'&&d<=7){
+  panelFocus(box.querySelector('[data-period=month]'))
+  return true
+ }
+ const target=new Date(y,m-1,d+delta)
+ if(target.getFullYear()<1000||target.getFullYear()>9999)return true
+ const next=monthKey(target.getFullYear(),target.getMonth()+1)
+ if(next!==month)calendarStep(next)
+ const date=next+'-'+String(target.getDate()).padStart(2,'0')
+ panelFocus(box.querySelector('.grid:not([inert]) [data-date="'+date+'"]'))
+ return true
+}
+box.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||box.querySelector('.period-menu'))return
+ const panel=box.dataset.panel
+ const moved=panel==='calendar'&&!tab?calendarKeys(e):
+  ['stars','recent','calendar'].includes(panel)&&moveInRows(e,box)
+ if(moved){e.preventDefault();e.stopPropagation()}
+})
 let modifierTimer
 function releaseKeys(){
  clearTimeout(modifierTimer)

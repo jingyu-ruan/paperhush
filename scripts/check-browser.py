@@ -22,6 +22,71 @@ def fixture(route):
     return route.fulfill(path=path)
 
 
+def check_reading_controls(browser, errors):
+    # Keep keyboard and decoration tests independent of the two-tab fixtures.
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+    ctx.route("**/*", fixture)
+    items = json.loads((DIST / "example.json").read_text())
+    items.append({"path": "entries/2025/04/2025-04-06-b.md", "md": "# 同一天\n\n短文。"})
+    page = ctx.new_page()
+    page.route("**/articles.json", lambda r: r.fulfill(json=items))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(ORIGIN + "#/diary/2025-04-06")
+    page.wait_for_selector(".wheat-end svg")
+    page.evaluate("document.fonts.ready")
+    press = page.keyboard.press
+    query, clear = page.locator("#q"), page.locator("#clearQuery")
+    query.fill("水珠")
+    assert clear.is_visible()
+    page.locator("h1").click()
+    query.hover()
+    assert clear.is_hidden()
+    query.click()
+    press("Tab")
+    assert clear.evaluate("el => el.matches(':focus')")
+    press("Enter")
+    assert query.input_value() == "" and clear.is_hidden()
+    assert query.evaluate("el => el.matches(':focus')")
+    press("Escape")
+    dice = page.locator("nav [data-act=random]")
+    dice.hover()
+    page.wait_for_selector("#shortcutHint:not([hidden])")
+    assert page.locator("#shortcutHint").text_content() == "随机R"
+    assert dice.locator("svg g").count() == 2
+    page.mouse.move(640, 420)
+    press("a")
+    ends = page.locator("[data-number]").evaluate_all("""nodes => nodes.map(n =>
+        n.getBoundingClientRect().right - parseFloat(getComputedStyle(n).paddingRight))""")
+    assert len(ends) == 4 and max(ends) - min(ends) < 1
+    press("Escape")
+    press("c")
+    assert page.evaluate("document.activeElement.dataset.period") == "month"
+    for key in ("ArrowUp", "ArrowLeft", "ArrowDown", "ArrowLeft", "ArrowLeft", "ArrowDown"):
+        press(key)
+    assert page.evaluate("month") == "2024-02"
+    press("ArrowLeft")
+    assert page.evaluate("document.activeElement.dataset.date") == "2024-01-31"
+    for key in ("ArrowRight", "ArrowUp", "ArrowRight", "ArrowRight", "ArrowUp", "ArrowRight",
+                "ArrowDown", "ArrowDown"):
+        press(key)
+    assert page.evaluate("document.activeElement.dataset.date") == "2025-04-06"
+    press("Enter")
+    press("ArrowDown")
+    assert page.evaluate("document.activeElement.matches('.day-list .row:last-child')")
+    press("Escape")
+    assert page.evaluate("box.open && document.activeElement.matches('.multiple')")
+    press("Escape")
+    page.evaluate("() => {stars=recent=docs.map(d=>d.path)}")
+    for shortcut in ("h", "s"):
+        press(shortcut)
+        press("ArrowDown")
+        assert page.evaluate("document.activeElement === box.querySelectorAll('.row')[1]")
+        press("ArrowUp")
+        assert page.evaluate("document.activeElement === box.querySelector('.row')")
+        press("Escape")
+    ctx.close()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which("chromium"))
     context = browser.new_context(viewport={"width": 1280, "height": 800})
@@ -108,6 +173,7 @@ with sync_playwright() as pw:
         a.set_viewport_size({"width": width, "height": 800})
         a.wait_for_function("w => drawer === (w < 936)", arg=width)
         assert a.locator("article").bounding_box()["width"] >= 540
+    check_reading_controls(browser, errors)
     assert not errors, errors
     browser.close()
     print("Chromium checks passed")

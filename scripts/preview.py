@@ -13,6 +13,7 @@ def sample(target):
             continue
         if source.suffix in (".js", ".css", ".woff2") or source.name in (
             "index.html", "example.json", "mailang-20.svg",
+            "wheat-a1.svg", "wheat-a2.svg", "wheat-b1.svg", "wheat-b2.svg",
         ):
             copyfile(source, target / source.name)
     copyfile(target / "example.json", target / "articles.json")

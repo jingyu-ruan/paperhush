@@ -470,9 +470,15 @@ function calendar(dir=0){
   const date=month+'-'+String(k).padStart(2,'0'),items=entries.get(date)||[]
   const today=y===now.getFullYear()&&m===now.getMonth()+1&&k===now.getDate()?'today':''
   const cls=today+(items.includes(cur)?' chosen':'')
+  const cell=' data-date="'+date+'"'
   if(items.length>1){
-   h+=btn('day:'+date,k,cls+' multiple',date+'，'+items.length+' 篇').replace('<button','<button aria-expanded="'+(dayList===date)+'"')
-  }else h+=items.length?btn('read:'+items[0].i,k,cls,items[0].title):'<small class="'+today+'">'+k+'</small>'
+   h+=btn('day:'+date,k,cls+' multiple',date+'，'+items.length+' 篇').replace('<button','<button'+cell+' aria-expanded="'+(dayList===date)+'"')
+  }else if(items.length){
+   h+=btn('read:'+items[0].i,k,cls,items[0].title).replace('<button','<button'+cell).replace('aria-label="','aria-label="'+date+'，')
+  }else{
+   // Empty days keep week geometry for arrow keys without adding Tab stops.
+   h+='<small'+cell+' class="'+today+'" tabindex="-1" role="button" aria-disabled="true" aria-label="'+date+'，无文章">'+k+'</small>'
+  }
  }
  const choices=entries.get(dayList)
  if(!choices||choices.length<2)dayList=''
@@ -569,12 +575,7 @@ box.addEventListener('click',e=>{
 })
 box.addEventListener('keydown',e=>{
  const menu=box.querySelector('.period-menu')
- if(!menu){
-  if(e.target.dataset.period&&['ArrowDown','ArrowUp'].includes(e.key)){
-   e.preventDefault();openPeriod(e.target)
-  }
-  return
- }
+ if(!menu)return
  if(e.key==='Tab'){closePeriod(true);return}
  if(!['Escape','ArrowDown','ArrowUp','Home','End'].includes(e.key))return
  e.preventDefault();e.stopPropagation()
@@ -722,6 +723,13 @@ function action(act,source,hover=false){
 }
 $('nav').innerHTML=[['random','Dices','随机'],['stars','Star','精选'],['calendar','CalendarDays','日历'],['recent','History','历史']].map(([a,n,t])=>btn(a,svg(n,18)+'<span>'+t+'</span>','',a==='stars'?'收藏与精选':t).replace(/ title="[^"]*"/,'')).join('')
 $('#search').insertAdjacentHTML('afterbegin',svg('Search',16))
+const clearQuery=$('#clearQuery')
+clearQuery.innerHTML=svg('X',16)
+clearQuery.onmousedown=e=>e.preventDefault()
+clearQuery.onclick=()=>action('clearSearch',clearQuery)
+$('#search').onclick=e=>{
+ if(!e.target.closest('button,input'))q.focus()
+}
 q.oninput=()=>{clearMatches();sidebar()}
 box.onclick=e=>{if(e.target===box){let r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissPanel()}}
 document.onclick=e=>{let b=e.target.closest('[data-act]');if(b&&(cur||b.dataset.act==='retry'))action(b.dataset.act,b);if(e.target===$('#shade'))toggle(false)}

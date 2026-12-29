@@ -13,7 +13,7 @@ function field(k){
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
  const track='<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',(k==='measure'?'行宽约 '+n+' 字':label+' '+n)).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
  const name=k==='leading'?btn('autoLeading',label,'automatic','自动行高'):'<span>'+label+'</span>'
- const value=k==='measure'?'<label class="measure-value">约'+input+'字</label>':input
+ const value=k==='measure'?'<label class="measure-value"><span class="approx" aria-hidden="true">约</span>'+input+'<span aria-hidden="true">字</span></label>':input
  return '<div data-field="'+k+'" class="field">'+name+track+value+'</div>'
 }
 function showLeadingMode(){
@@ -194,7 +194,7 @@ function positionHint(){
  hint.style.top=snap(r.bottom+6)+'px'
 }
 function requestHint(button,instant=false){
- if(body.classList.contains('showKeys'))return
+ if(body.classList.contains('showKeys')||button.classList.contains('holding'))return
  if(button===trigger){clearTimeout(closeTimer);return}
  dismissHint()
  if(button.getAttribute('aria-expanded')==='true')return
@@ -203,9 +203,7 @@ function requestHint(button,instant=false){
   if(!button.isConnected||button.closest('[inert]'))return dismissHint()
   const cap=document.createElement('kbd')
   cap.textContent=button.dataset.tip
-  const name=button.getAttribute('aria-label')
-  if(button.textContent.trim()===name)hint.replaceChildren(cap)
-  else hint.replaceChildren(name,cap)
+  hint.replaceChildren(button.getAttribute('aria-label'),cap)
   button.setAttribute('aria-describedby',hint.id)
   hint.hidden=false;positionHint()
  },instant||performance.now()<quickUntil?0:260)

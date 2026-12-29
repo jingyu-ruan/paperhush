@@ -403,7 +403,7 @@ document.onkeydown=e=>{
  if(box.open&&e.target.matches('input,select')&&key!=='escape')return
  if(box.open&&['f','[',']'].includes(key))dismissPanel()
  if(key==='escape'){
-  if(e.target===q&&q.value){e.preventDefault();clearMatches();q.value='';sidebar();return}
+  if((e.target===q||e.target===clearQuery)&&q.value){e.preventDefault();action('clearSearch',clearQuery);return}
   if(matches.length)clearMatches()
   else if(q.value){q.value='';sidebar();q.blur()}
   else if(e.target===q)q.blur()
@@ -426,5 +426,8 @@ document.onkeydown=e=>{
   return
  }
  const act=Object.keys(shortcuts).find(a=>shortcuts[a].toLowerCase()===key)
- if(act){e.preventDefault();header.classList.remove('quiet');action(act,$('[data-act="'+act+'"]'))}
+ if(act){
+  e.preventDefault();header.classList.remove('quiet');action(act,$('[data-act="'+act+'"]'))
+  if(box.open&&['calendar','recent','stars'].includes(act))focusPanelStart()
+ }
 }
