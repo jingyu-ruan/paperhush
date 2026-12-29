@@ -168,9 +168,9 @@ box.addEventListener('click',e=>{
 })
 
 function resolveLink(a,d,href){
- const url=new URL(href,'https://reader.invalid/'+d.path)
  let path,hash
  try{
+  const url=new URL(href,documentBase(d.path))
   path=decodeURIComponent(url.pathname.slice(1))
   hash=decodeURIComponent(url.hash.slice(1)).toLowerCase()
  }catch{a.onclick=missingLink;return}
@@ -197,7 +197,7 @@ function resolveLink(a,d,href){
 }
 let missingTimer
 function missingLink(e){
- e.preventDefault()
+ e?.preventDefault()
  let notice=$('#missingLink')
  if(!notice){
   notice=document.createElement('div');notice.id='missingLink'

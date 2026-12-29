@@ -58,10 +58,14 @@ md.renderer.rules.image=(tokens,i)=>{
  return '<span class="paper-image" data-source="'+esc(t.attrGet('src')||'')+'" data-alt="'+esc(alt)+'">'+
   (caption?'<span class="caption">'+esc(caption)+'</span>':'')+'</span>'
 }
+// Index paths are file names, not URLs. Encode each segment exactly once.
+function documentBase(path){
+ return new URL('/'+path.split('/').map(encodeURIComponent).join('/'),'https://reader.invalid')
+}
 function picturePath(path,source){
  try{
   if(!source||/^(?:[a-z][\w+.-]*:|\/\/)/i.test(source))return
-  const base=new URL('/'+path,'https://reader.invalid')
+  const base=documentBase(path)
   const url=new URL(source,base)
   if(url.origin!==base.origin)return
   const file=decodeURIComponent(url.pathname.slice(1))

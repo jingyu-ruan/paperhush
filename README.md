@@ -75,7 +75,7 @@ python3 scripts/collect.py ~/Documents/notes
 - `path` 是文章标识，修改路径会影响收藏、历史和阅读位置的匹配。
 - `md` 保存原文。首行的一级标题优先显示，缺少标题或只用日期作标题时，可用 `displayTitle` 指定阅读器标题。
 - 收藏与精选分组展示。独立标题日记和带 `featured: true` 的札记进入精选，已收藏的文章只在收藏区出现。导入脚本不猜测札记的精选标记。
-- 支持表格、代码块、相对路径链接和 Markdown 脚注。原始 HTML 默认关闭，同仓库的相对路径插图可用 `![描述](./images/photo.webp "图注")`。单独成段时居中显示，省略标题时以描述作为图注。支持 JPEG、PNG、WebP、AVIF 与 GIF。导入器将行内 Markdown 引用的本地图片复制到 `dist/private/media/`，与文章索引一起保持私有。外部图片不会自动加载。
+- 支持表格、代码块、相对路径链接和 Markdown 脚注。原始 HTML 默认关闭，同仓库的相对路径插图可用 `![描述](./images/photo.webp "图注")`。单独成段时居中显示，省略标题时以描述作为图注。支持 JPEG、PNG、WebP、AVIF 与 GIF。导入器会忽略围栏和跨行行内代码里的示例，支持文件名中配对的括号。它将行内 Markdown 引用的本地图片复制到 `dist/private/media/`，与文章索引一起保持私有。外部图片不会自动加载。
 
 每次导入都从原稿重新生成整个 `dist/private/media/`，请勿在其中手工存放原件。移除引用后，对应的副本不再随站点输出。找不到源文件的旧副本会保存在站点目录外的 `.reader-import-recovered-*/` 内，这些文件仍属私人内容。
 

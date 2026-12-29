@@ -128,6 +128,17 @@ try {
     assert.equal(root.querySelector('img').alt,'小屋')
     assert.ok(root.querySelector('img').src.endsWith('entries/2025/04/images/cabin.jpg'))
     assert.equal(picturePath(pic.path,'https://example.com/photo.jpg'),undefined)
+    const special='notes/早#秋%?/书名.md'
+    assert.equal(picturePath(special,'./img/a.png'),'notes/早#秋%?/img/a.png')
+    const noteExample=document.createElement('div')
+    noteExample.innerHTML=renderBody(['脚注[^3]','', '~~~md','[^3]: 范例','~~~','','[^3]: 原注','    后续'].join('\\r\\n'))
+    assert.equal(noteExample.querySelector('pre').textContent.trim(),'[^3]: 范例')
+    assert.ok(noteExample.querySelector('#note-3').textContent.includes('后续'))
+    const dated=parse({path:'entries/2024-05-01.md',md:'# 标题\\n\\n出门是2020 年 3 月 6 日。'},102)
+    assert.ok(searchHit(dated,'2020-03-06'))
+    assert.ok(searchHit(dated,'2020年3月6日'))
+    assert.equal(markedText('出门是2020 年 3 月 6 日。',['2020-03-06']),'出门是<mark>2020 年 3 月 6 日</mark>。')
+    assert.equal(markedText('İstanbul 城市日记',['城市']),'İstanbul <mark>城市</mark>日记')
     // A stale tab must merge its operation with the latest snapshot.
     localStorage.paperStars=JSON.stringify([docs[1].path])
     button('star').click()

@@ -65,9 +65,31 @@ if not items:
     parser.error("No Markdown files found. Existing index was left untouched.")
 dest = Path(__file__).resolve().parents[1] / "dist" / "articles.json"
 
-# Only inspect inline image markup in prose. Do not copy examples from code.
+# Mask inline code before scanning destinations, including code that spans
+# several lines. Keep unmatched backticks literal, per Markdown.
+def without_code(lines):
+    text = "\n".join(lines)
+    runs = list(re.finditer(r"`+", text))
+    next_run = {}
+    paired = {}
+    for i in reversed(range(len(runs))):
+        width = len(runs[i][0])
+        if width in next_run:
+            paired[i] = next_run[width]
+        next_run[width] = i
+    i = start = 0
+    while i < len(runs):
+        if i in paired:
+            yield from text[start:runs[i].start()].splitlines()
+            i = paired[i]
+            start = runs[i].end()
+        i += 1
+    yield from text[start:].splitlines()
+
+
 def prose_lines(text):
     fence = None
+    paragraph = []
     for line in text.splitlines():
         content = re.sub(r"^(?: {0,3}> ?)*", "", line)
         marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", content)
@@ -75,18 +97,49 @@ def prose_lines(text):
             if marker and marker[1].startswith(fence) and not marker[2].strip():
                 fence = None
             continue
-        if marker:
-            fence = marker[1]
-            continue
-        if not content.startswith(("    ", "\t")):
-            yield re.sub(r"(`+).*?\1", "", content)
+        if marker or not content.strip() or content.startswith(("    ", "\t")):
+            yield from without_code(paragraph)
+            paragraph.clear()
+            if marker:
+                fence = marker[1]
+        else:
+            paragraph.append(content)
+    yield from without_code(paragraph)
+
+
+def image_links(line):
+    for m in re.finditer(r'(?<!\\)!\[[^\]\n]*\]\(\s*', line):
+        start = m.end()
+        if line.startswith("<", start):
+            end = line.find(">", start + 1)
+            if end < 0:
+                continue
+            link, rest = line[start + 1:end], line[end + 1:]
+        else:
+            end, depth = start, 0
+            while end < len(line) and not line[end].isspace():
+                if line[end] == "\\" and end + 1 < len(line):
+                    end += 2
+                    continue
+                if line[end] == "(":
+                    depth += 1
+                if line[end] == ")":
+                    if depth == 0:
+                        break
+                    depth -= 1
+                end += 1
+            if depth:
+                continue
+            link = re.sub(r"\\([()])", r"\1", line[start:end])
+            rest = line[end:]
+        if link and re.match(r"""(?:\s+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\([^()]*\)))?\s*\)""", rest):
+            yield link
 
 
 def images():
     for item in items:
         for line in prose_lines(item["md"]):
-            for match in re.finditer(r'(?<!\\)!\[[^\]\n]*\]\(\s*(?:<([^>]+)>|([^\s)]+))', line):
-                link = match[1] or match[2]
+            for link in image_links(line):
                 if link.startswith("//") or ":" in link.split("/")[0]:
                     continue
                 name = unquote(urlsplit(link).path)

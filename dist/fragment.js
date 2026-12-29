@@ -112,8 +112,10 @@
  })
  if(history.state?.fragment)history.replaceState(null,'')
  function locate({d,index,text,offset}){
+  const current=docs.find(x=>x.path===d.path)
+  if(!current){missingLink();return}
   q.value='';clearMatches()
-  read(docs.find(x=>x.path===d.path)||d)
+  read(current)
   cancelAnimationFrame(anchorFrame);reflowTicket++
   const paragraphs=[...document.querySelectorAll('.prose p')].filter(p=>!p.closest('.notes'))
   const p=paragraphs[index]

@@ -26,9 +26,28 @@ window.addEventListener('resize',place)
 box.addEventListener('close',()=>{if(!box.open){origin?.setAttribute('aria-expanded','false');origin=null}})
 function renderBody(text){
  const notes=new Map()
- const clean=text.replace(/^\[\^([\w-]+)\]:[ \t]*(.*(?:\n(?:    |\t).*)*)/gm,(_,key,value)=>{
-  notes.set(key,value.replace(/\n(?:    |\t)/g,'\n'));return ''
- })
+ // Let Markdown identify fenced code first. Examples there are literal text.
+ let clean=text.replace(/\r\n?/g,'\n')
+ if(/^\[\^[\w-]+\]:/m.test(clean)){
+  const lines=clean.split('\n'),literal=new Set()
+  for(const t of md.parse(clean,{})){
+   if(t.type!=='fence'||!t.map)continue
+   for(let j=t.map[0];j<t.map[1];j++)literal.add(j)
+  }
+  for(let i=0;i<lines.length;i++){
+   if(literal.has(i))continue
+   const m=lines[i].match(/^\[\^([\w-]+)\]:[ \t]*(.*)$/)
+   if(!m)continue
+   const value=[m[2]]
+   lines[i]=''
+   while(i+1<lines.length&&/^(    |\t)/.test(lines[i+1])){
+    value.push(lines[++i].replace(/^(    |\t)/,''))
+    lines[i]=''
+   }
+   notes.set(m[1],value.join('\n'))
+  }
+  clean=lines.join('\n')
+ }
  const hits=new Map()
  let html=md.render(clean,{notes,hits})
  if(!hits.size)return html
@@ -64,22 +83,50 @@ function jump(node){
 let resultIndex=0
 // Parse full dates before whitespace splitting so month/day digits cannot match independently.
 function searchTerms(term){
- const normalized=term.trim().toLowerCase().replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g,
-  (_,y,m,d)=>y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0'))
+ const normalized=term.trim().toLowerCase().replace(chineseDate,isoDate)
  return [...new Set(normalized.split(/\s+/).filter(Boolean))].sort((a,b)=>b.length-a.length)
 }
+// Search a folded copy but slice the original text, including expanded lowercase
+// characters and Chinese dates of varying length.
+const chineseDate=/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g
+function isoDate(_,y,m,d){return y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0')}
 function* occurrences(text,words){
  const lower=text.toLowerCase()
+ const dates=words.some(w=>/\d{4}-\d\d-\d\d/.test(w))&&text.includes('年')
+ let folded=lower,offsets
+ if(dates||lower.length!==text.length){
+  offsets=[]
+  folded=''
+  function append(start,end,value){
+   folded+=value
+   for(let j=0;j<value.length;j++)offsets.push([start,end])
+  }
+  let i=0
+  function copy(to){
+   while(i<to){
+    const ch=String.fromCodePoint(text.codePointAt(i))
+    append(i,i+ch.length,ch.toLowerCase());i+=ch.length
+   }
+  }
+  if(dates)for(const m of text.matchAll(chineseDate)){
+   copy(m.index)
+   append(i,i+m[0].length,isoDate(...m));i+=m[0].length
+  }
+  copy(text.length)
+ }
  let start=0
- while(start<text.length){
+ while(start<folded.length){
   let at=Infinity,length=0
   for(const word of words){
-   const i=lower.indexOf(word,start)
+   const i=folded.indexOf(word,start)
    if(i>=0&&i<at){at=i;length=word.length}
   }
   if(!length)return
-  yield [at,at+length]
   start=at+length
+  if(offsets){
+   yield [offsets[at][0],offsets[start-1][1]]
+   while(start<offsets.length&&offsets[start][0]===offsets[start-1][0])start++
+  }else yield [at,start]
  }
 }
 // Inline emphasis and links do not break a sentence. Paragraphs and table cells do.
@@ -137,7 +184,12 @@ const searchCache=new WeakMap()
 function searchFields(d){
  if(searchCache.has(d))return searchCache.get(d)
  const fields=[]
- function add(kind,text){if(text.trim())fields.push({kind,text,normalized:text.toLowerCase()})}
+ function add(kind,text){
+  if(!text.trim())return
+  const normalized=text.toLowerCase()
+  const dated=text.includes('年')?normalized.replace(chineseDate,isoDate):normalized
+  fields.push({kind,text,normalized,dated})
+ }
  add('标题',d.title);add('日期',displayDate(d));add('日期',d.date)
  // Plain paragraphs need no Markdown parser or detached DOM.
  if(!/[^\p{L}\p{N} ，。！？、：；“”‘’（）\n]/u.test(d.body)){
@@ -162,7 +214,7 @@ function searchHit(d,term){
  const fields=searchFields(d)
  let hit
  for(const word of words){
-  const field=fields.find(f=>f.normalized.includes(word))
+  const field=fields.find(f=>f.normalized.includes(word)||f.dated.includes(word))
   if(!field){hit=null;break}
   if(!hit||hit.kind==='标题')hit={...field,word}
  }
@@ -189,8 +241,9 @@ function results(a,term,view){
   const words=searchTerms(term)
   if(view?.key)resultIndex=Math.max(0,a.findIndex(d=>'read:'+d.i===view.key))
   list.innerHTML=a.map((d,index)=>{
-   const hit=searchHit(d,term),i=hit.normalized.indexOf(hit.word)
-   const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),i+hit.word.length+32)+(i+hit.word.length+32<hit.text.length?'…':'')
+   const hit=searchHit(d,term)
+   const [i,end]=occurrences(hit.text,[hit.word]).next().value||[0,hit.word.length]
+   const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),end+32)+(end+32<hit.text.length?'…':'')
    const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+markedText(excerpt,words)+'</small>'
    return btn('read:'+d.i,'<span>'+markedText(d.title,words)+'</span>'+description,'row result'+(index===resultIndex?' picked':''))
   }).join('')
@@ -336,7 +389,7 @@ document.onkeydown=e=>{
   return
  }
  if(e.target.matches('input,textarea,select,[contenteditable]')||e.repeat)return
- if(key==='enter'&&matches.length&&!box.open&&(!e.target.closest('button,a')||e.target.closest('#matches'))){
+ if(key==='enter'&&matches.length&&!box.open&&!e.target.closest('button,a')){
   e.preventDefault();stepMatch(e.shiftKey?-1:1);return
  }
  if(key==='f'){immersive(!body.classList.contains('immersive'));return}

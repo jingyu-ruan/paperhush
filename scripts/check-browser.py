@@ -60,6 +60,15 @@ with sync_playwright() as pw:
     a.wait_for_selector("#fragment[open]")
     a.keyboard.press("Escape")
     a.wait_for_selector("#fragment", state="hidden")
+    # Enter on an explicit control must keep its native activation.
+    a.locator("#q").fill("的")
+    a.locator("#q").press("Enter")
+    count = a.evaluate("matches.length")
+    assert count > 2
+    a.locator('[data-act="previousMatch"]').press("Enter")
+    assert a.evaluate("cursor") == count - 1
+    a.locator('[data-act="clearMatches"]').press("Enter")
+    assert a.evaluate("matches.length") == 0
     assert not errors, errors
     browser.close()
     print("Chromium checks passed")
