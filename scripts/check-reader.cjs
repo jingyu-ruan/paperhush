@@ -41,6 +41,7 @@ try {
     button('star').click();button('stars').click()
     assert.equal(box.querySelectorAll('[data-act="read:'+cur.i+'"]').length,1)
     dismissPanel()
+    button('star').click() // End the collection test with a clean bookmark list.
     for(const mode of Object.keys(orders)){
       action('order:'+mode,button('calendar'))
       const ids=Array.from(list.querySelectorAll('.row'),b=>b.dataset.act)
@@ -145,6 +146,10 @@ try {
     assert.deepEqual(JSON.parse(localStorage.paperStars),[cur.path,docs[1].path])
     button('star').click()
     assert.deepEqual(JSON.parse(localStorage.paperStars),[docs[1].path])
+    // A delayed legacy snapshot must not revive a removed article.
+    localStorage.paperStars=JSON.stringify([cur.path,docs[1].path])
+    assert.deepEqual(loadStars(),[docs[1].path])
+    refreshStars()
     localStorage.paperPrefs=JSON.stringify({theme:3})
     button('style').click()
     const num=box.querySelector('[data-number=size]'),oldSize=prefs.size

@@ -48,7 +48,23 @@ function loadPrefs(){
  if(!Number.isInteger(next.bg)||next.bg<0||next.bg>(next.theme===3?3:4))next.bg=0
  return next
 }
-let prefs=loadPrefs(),recent=paths('paperRecent'),stars=paths('paperStars')
+// Each touched article owns its own key. A legacy snapshot may be stale in
+// another renderer even after a lock handoff. Never use it to erase a change.
+const starPrefix='paperStarV2:'
+function loadStars(){
+ const dates=new Map(paths('paperStars').map((path,i)=>[path,-i]))
+ const keys=new Set(volatileState.keys())
+ try{for(const key of Object.keys(localStorage))keys.add(key)}catch{}
+ for(const key of keys){
+  if(!key.startsWith(starPrefix))continue
+  const path=key.slice(starPrefix.length),value=stored(key)
+  if(!path||!value)continue
+  if(value==='0')dates.delete(path)
+  else if(Number.isSafeInteger(+value)&&+value>0)dates.set(path,+value)
+ }
+ return Array.from(dates.keys()).sort((a,b)=>dates.get(b)-dates.get(a)||(a<b?-1:a>b?1:0))
+}
+let prefs=loadPrefs(),recent=paths('paperRecent'),stars=loadStars()
 let docs=[],cur,tab=0,month,raw='',pool=[]
 const mobile=matchMedia('(max-width:760px)')
 const md=markdownit({html:false,typographer:false})
@@ -610,30 +626,19 @@ function paintStars(){
   showCollection();box.scrollTop=y
  }
 }
-// Persist an explicit add/remove, never a stale tab's copy of the entire list.
-let pendingStars=0
+function refreshStars(){
+ stars=loadStars()
+ const snapshot=JSON.stringify(stars)
+ if(stored('paperStars')!==snapshot)store('paperStars',snapshot)
+ paintStars()
+}
 function changeStar(path){
- const add=!stars.includes(path)
- const update=items=>[...(add?[path]:[]),...items.filter(p=>p!==path)]
- stars=update(stars);paintStars()
- pendingStars++
- let committed=false
- function commit(){
-  if(committed)return
-  committed=true
-  const items=update(paths('paperStars'))
-  store('paperStars',JSON.stringify(items))
-  pendingStars--
-  if(!pendingStars){stars=items;paintStars()}
- }
- if(navigator.locks){
-  navigator.locks.request('paperStars',commit).catch(commit)
- }else commit()
+ const add=!stars.includes(path),stamp=Date.now()
+ store(starPrefix+path,add?String(stamp):'0')
+ refreshStars()
 }
 window.addEventListener('storage',e=>{
- if(!e.key||e.key==='paperStars'){
-  if(!pendingStars){stars=paths('paperStars');paintStars()}
- }
+ if(!e.key||e.key==='paperStars'||e.key.startsWith(starPrefix))refreshStars()
  if(!e.key||e.key==='paperRecent'){
   recent=paths('paperRecent')
   if(box.open&&box.dataset.panel==='recent')dialog('历史',rows(lookup(recent)))

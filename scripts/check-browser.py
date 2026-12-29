@@ -32,8 +32,15 @@ with sync_playwright() as pw:
         page.goto(ORIGIN + "#/diary/2025-" + day)
         page.wait_for_selector("h1")
 
-    a.keyboard.press("b")
-    b.keyboard.press("b")
+    # Interleave two tabs without waiting for either operation between keys.
+    for expected in [2, 0] * 5 + [2]:
+        a.keyboard.press("b")
+        b.keyboard.press("b")
+        for page in (a, b):
+            page.wait_for_function(
+                "n => stars.length === n && loadStars().length === n",
+                arg=expected, timeout=5000,
+            )
     for page in (a, b):
         page.locator('[data-act=star][aria-label="取消收藏"]').wait_for()
         page.keyboard.press("s")
