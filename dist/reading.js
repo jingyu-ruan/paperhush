@@ -24,7 +24,7 @@ function place(){
 new ResizeObserver(place).observe(box)
 window.addEventListener('resize',place)
 box.addEventListener('close',()=>{if(!box.open){origin?.setAttribute('aria-expanded','false');origin=null}})
-function renderBody(text){
+function renderBody(text,blocks){
  const notes=new Map()
  // Let Markdown identify fenced code first. Examples there are literal text.
  let clean=text.replace(/\r\n?/g,'\n')
@@ -49,7 +49,13 @@ function renderBody(text){
   clean=lines.join('\n')
  }
  const hits=new Map()
- let html=md.render(clean,{notes,hits})
+ const env={notes,hits}
+ let html
+ if(blocks){
+  const tokens=md.parse(clean,env)
+  for(const token of tokens)if(token.level===0&&token.map&&token.nesting>=0)blocks.push(token.map)
+  html=md.renderer.render(tokens,md.options,env)
+ }else html=md.render(clean,env)
  if(!hits.size)return html
  html+='<ol class="notes">'
  for(const [key,n] of hits){
@@ -356,6 +362,7 @@ function resumeOnScroll(e){
 for(const type of ['wheel','touchmove','pointerdown','pointermove'])main.addEventListener(type,resumeOnScroll,{passive:true})
 window.addEventListener('keydown',resumeOnScroll)
 function savePos(){
+ if(paperEdit.active)return
  clearTimeout(saveTimer)
  if(lookupOnly)return
  // Closing an idle tab must not erase another tab's newer position.
@@ -381,6 +388,7 @@ main.addEventListener('scroll',()=>{
 document.addEventListener('pointermove',e=>{if(e.clientY<48)header.classList.remove('quiet')})
 let wasHidden
 function immersive(on){
+ if(on&&paperEdit.active)return
  if(on===body.classList.contains('immersive'))return
  if(on)wasHidden=body.classList.contains('hide')
  body.classList.toggle('immersive',on)
@@ -408,6 +416,7 @@ grip.onlostpointercapture=()=>body.classList.remove('resizing')
 grip.ondblclick=()=>{holdParagraph();width(292)}
 grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();holdParagraph();width(rail.offsetWidth+(e.key==='ArrowRight'?10:-10))}}
 document.onkeydown=e=>{
+ if(e.target.matches('.editText'))return
  if(!cur||document.getElementById('photo-viewer')||e.isComposing||e.altKey)return
  const key=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){

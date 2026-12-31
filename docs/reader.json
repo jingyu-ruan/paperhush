@@ -11,6 +11,7 @@
     "hover": {"files":["dist/controls.js","dist/reading.js","dist/app.js"],"symbols":["hoverPanel","approachesPanel","place","dialog"],"manual":"Diagonal transit, adjacent switch, touch, Escape and reduced motion"},
     "search": {"files":["dist/reading.js","dist/navigation.js","dist/app.js"],"symbols":["searchFields","results","findInArticle"],"manual":"Dates, URL, cross-category empty state and IME"},
     "navigation": {"files":["dist/navigation.js","dist/app.js","dist/reading.js"],"symbols":["sequence","footerHTML","resolveLink","showCollection","calendarKeys","moveInRows"],"manual":"Back, recent sort, directory links, favorites"},
+    "editing": {"files":["dist/editor.js","dist/editor.css","dist/app.js","dist/reading.js","server/edit.mjs"],"symbols":["paperEdit","readingContext","editText","editArticle","renderBody"],"manual":"Conditional date, edit and cancel, draft recovery, conflict, same-origin save, preserved Markdown"},
     "data": {"files":["scripts/collect.py","dist/example.json","dist/app.js"],"symbols":["created_at","parse","sync"],"manual":"Use temporary public fixtures only"}
   },
   "contract": {

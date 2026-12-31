@@ -202,7 +202,8 @@ function requestHint(button,instant=false){
   if(!button.isConnected||button.closest('[inert]'))return dismissHint()
   const cap=document.createElement('kbd')
   cap.textContent=button.dataset.tip
-  hint.replaceChildren(button.getAttribute('aria-label'),cap)
+  hint.replaceChildren(button.getAttribute('aria-label'))
+  if(button.dataset.tip)hint.append(cap)
   button.setAttribute('aria-describedby',hint.id)
   hint.hidden=false;positionHint()
  },instant||performance.now()<quickUntil?0:260)

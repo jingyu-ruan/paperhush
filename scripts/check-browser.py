@@ -146,11 +146,106 @@ def check_reading_controls(browser, errors):
     ctx.close()
 
 
+
+def check_editing(browser, errors):
+    # Inject an opt-in host, intercept its writes and use only public examples.
+    samples = json.loads((DIST / 'example.json').read_text())
+    doc = samples[0]
+    doc['md'] = (doc['md'].replace('\n', '\r\n') +
+                 '\r\n\r\n[链接](https://example.org) 与 **加粗**。\r\n\r\n'
+                 + '测试段落。\r\n\r\n' * 45)
+    original = doc['md']
+    requests = []
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
+    ctx.route('**/*', fixture)
+    page = ctx.new_page()
+    page.set_default_timeout(5000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+
+    def host(r):
+        html = (DIST / 'index.html').read_text()
+        r.fulfill(content_type='text/html', body=html.replace('<html ', '<html data-content-repo="example/content" data-editable '))
+
+    def save(r):
+        edit = r.request.post_data_json
+        requests.append(edit)
+        if len(requests) == 1:
+            return r.fulfill(status=409, json={})
+        assert edit['base'] == doc['md']
+        doc['md'] = edit['next']
+        r.fulfill(json={'commit': 'test'})
+
+    page.route(ORIGIN, host)
+    page.route('**/articles.json', lambda r: r.fulfill(json=samples))
+    page.route('**/api/edit', save)
+    page.goto(ORIGIN + '#/diary/2025-04-06')
+    edit = page.locator('[data-act=edit]')
+    edit.wait_for()
+    page.evaluate('document.fonts.ready')
+    assert page.locator('.original').get_attribute('href').endswith('/blob/main/' + doc['path'])
+    assert not page.locator('.editText, .crumb, #backTop').count()
+    date = page.locator('#readingContext')
+    assert date.is_hidden()
+    page.locator('header [data-act=side]').click()
+    page.evaluate('main.scrollTop=700')
+    page.wait_for_function('() => !document.querySelector("#readingContext").hidden')
+    page.evaluate('main.scrollTop=0')
+    page.wait_for_function('() => document.querySelector("#readingContext").hidden')
+    page.locator('header [data-act=side]').click()
+    old = page.locator('.prose > p').first.bounding_box()
+    edit.click()
+    first = page.locator('.editText').first
+    assert first.input_value().startswith('书店')
+    after = first.bounding_box()
+    assert abs(old['y'] - after['y']) < 2 and abs(old['height'] - after['height']) < 2, (old, after)
+    edit.click()
+    assert not requests
+    edit.click()
+    first.press('Control+End')
+    first.press('Enter')
+    assert first.input_value().endswith('\n\n')
+    first.press('Control+z')
+    assert not first.input_value().endswith('\n')
+    first.press('Control+Home')
+    page.keyboard.insert_text('新句。')
+    first.press('r')
+    assert first.input_value().startswith('新句。r书店')
+    page.locator('.editPreview').filter(has_text='加粗').click()
+    rich = page.locator('.editText').nth(1)
+    assert '**加粗**' in rich.input_value()
+    rich.fill(rich.input_value().replace('加粗', '强调'))
+    edit.click()
+    page.get_by_text('复制草稿').wait_for()
+    assert first.input_value().startswith('新句。r')
+    assert requests[0]['next'] == original.replace('书店', '新句。r书店', 1).replace('**加粗**','**强调**')
+    edit.click()
+    page.get_by_text('已保存到 GitHub').wait_for()
+    assert not page.locator('.editText').count()
+    assert page.locator('strong').first.inner_text() == '强调'
+    assert page.locator('sup a').count() == 1
+    page.evaluate('main.scrollTop=800')
+    page.mouse.move(600, 20)
+    page.wait_for_timeout(100)
+    top = page.evaluate('main.scrollTop')
+    edit.click()
+    assert abs(page.evaluate('main.scrollTop') - top) < 3
+    for width in (320, 390, 768, 1280):
+        page.set_viewport_size({'width': width, 'height': 800})
+        assert page.evaluate('header.scrollWidth <= header.clientWidth'), width
+    first.fill('切换文章')
+    page.locator('#list .row:not(.active)').first.click()
+    page.wait_for_function('() => cur.date !== "2025-04-06"')
+    assert len(requests) == 3 and '切换文章' in requests[-1]['next']
+    assert not page.locator('.editText').count()
+    ctx.close()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which("chromium"))
+    errors = []
+    check_editing(browser, errors)
     context = browser.new_context(viewport={"width": 1280, "height": 800})
     context.route("**/*", fixture)
-    errors = []
     a, b = context.new_page(), context.new_page()
     for page, day in [(a, "04-06"), (b, "03-09")]:
         page.on("pageerror", lambda e: errors.append(str(e)))

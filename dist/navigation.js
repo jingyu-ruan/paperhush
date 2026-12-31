@@ -17,6 +17,7 @@ history.scrollRestoration='manual'
 window.addEventListener('hashchange',()=>{
  if(!docs.length)return
  const target=routedDoc()
+ if(paperEdit.active)history.replaceState(null,'',route(cur))
  if(target){pool=[];read(target)}
  else if(cur)history.replaceState(null,'',route(cur))
 })

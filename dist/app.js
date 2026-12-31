@@ -293,8 +293,7 @@ function sidebar(locate=false,smooth=false){
  if(!query&&locate&&active)centerRow(active,smooth)
 }
 function head(){
- const crumb=(cur.tab?'札记':'日记')+'　/　'+(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月')
- $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',esc(crumb),'crumb',crumb+'，定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
+ $('header').innerHTML=icon('side','PanelLeft','目录')+paperEdit.tools(cur)+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
  syncSide()
 }
 function refreshFooter(){
@@ -315,6 +314,10 @@ function footerHTML(d){
  return '<footer>'+left+right+'</footer>'
 }
 function read(d,keep=false,source){
+ if(paperEdit.active){
+  if(!keep&&d&&d.path!==cur.path)paperEdit.finish(d.path)
+  return
+ }
  const term=q.value.trim().toLowerCase()
  if(source?.matches('.result'))pickResult(Array.prototype.indexOf.call(list.children,source))
  if(!d)return
@@ -355,6 +358,7 @@ function read(d,keep=false,source){
   reveal($('.prose'),dir*20,direct?-6:0,false,220)
  }
  bindLinks($('article'),d)
+ paperEdit.refresh()
 }
 function bindLinks(root,d){
  root.querySelectorAll('a[href]').forEach(a=>{
@@ -645,11 +649,14 @@ function holdParagraph(){
  anchorFrame=requestAnimationFrame(adjust)
 }
 for(const name of ['wheel','touchstart','keydown'])main.addEventListener(name,()=>cancelAnimationFrame(anchorFrame),{passive:true})
-function toggle(force,search=false){
+function toggle(force,search=false,locate=force===undefined){
  holdParagraph()
  const classes=document.body.classList,wasOpen=classes.contains('show')
  classes.toggle(drawer?'show':'hide',force===undefined?undefined:drawer?force:!force)
  syncSide()
+ if(locate&&cur&&!search&&!q.value.trim()&&(drawer?classes.contains('show'):!classes.contains('hide'))){
+  tab=cur.tab;sidebar(true,true)
+ }
  if(!drawer)return
  if(wasOpen&&!classes.contains('show')){
   $('header [data-act=side]')?.focus({preventScroll:true})
@@ -722,13 +729,13 @@ function action(act,source,hover=false){
   origin?.setAttribute('aria-expanded','false');origin=source
   source.setAttribute('aria-expanded','true');hideNote()
  }else if(box.open&&!box.contains(source))dismissPanel()
- if(['side','locate'].includes(a)&&body.classList.contains('immersive')){immersive(false);if(a==='side'){toggle(true);return}}
+ if(a==='side'&&body.classList.contains('immersive')){immersive(false);toggle(true,false,true);return}
  const anchor=['theme','font','autoLeading'].includes(a)?position():null
  switch(a){
  case 'read':pool=[];read(docs.find(d=>d.i===+v),false,source);break
  case 'close':dismissPanel();break
- case 'side':toggle(drawer?!document.body.classList.contains('show'):document.body.classList.contains('hide'));break
- case 'locate':q.value='';clearMatches();tab=cur.tab;sidebar(true,true);toggle(true);break
+ case 'side':toggle();break
+ case 'edit':paperEdit.toggle();break
  case 'tab':if(tab===+v)return;tab=+v;pool=[];sidebar();break
  case 'random':random();break
  case 'stars':showCollection();break
@@ -797,13 +804,15 @@ function updateIndex(next){
  }
 }
 async function sync(){
- if(syncing)return
+ if(syncing||paperEdit.active)return
+ const generation=paperEdit.generation
  syncing=true
  try{
  let r=await fetch('articles.json',{cache:'no-store'})
  if(r.status===404&&!cur)r=await fetch('example.json')
  if(!r.ok)throw Error('Index request failed: '+r.status)
- let s=await r.text();if(s===raw)return
+ let s=await r.text()
+ if(generation!==paperEdit.generation||paperEdit.active||s===raw)return
  let next=JSON.parse(s).sort((a,b)=>a.path.startsWith('entries/')&&b.path.startsWith('entries/')?b.path.localeCompare(a.path):a.path.localeCompare(b.path)).map(parse)
  if(!next.length)throw Error()
  updateIndex(next);raw=s

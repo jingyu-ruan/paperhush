@@ -1,0 +1,27 @@
+header .original{display:grid;place-items:center;color:inherit;text-decoration:none}
+header .original:hover,header .original:focus-visible{color:var(--ink);background:var(--tint)}
+.showKeys header [data-tip=""]::before{display:none}
+#readingContext{position:absolute;left:50%;transform:translateX(-50%);max-width:calc(100% - 310px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:.875rem;font-variant-numeric:tabular-nums;pointer-events:none}
+header:has(#editState:not(:empty)) #readingContext,#editState:empty{display:none}
+#editState{font-size:.875rem;line-height:1.4;text-align:center;display:flex;align-items:center;gap:6px;margin-inline-end:6px}
+#editState button,#editState a{color:var(--gold);padding:3px 4px;font:inherit;white-space:nowrap}
+.editing header.quiet{opacity:1!important;transform:none!important}
+.editing header [data-act=edit]{width:auto;gap:5px;padding:0 12px;font-size:.875rem;font-weight:500;color:var(--gold);background:color-mix(in srgb,var(--gold) 11%,transparent)}
+.editing header [data-act=edit]:hover{background:color-mix(in srgb,var(--gold) 17%,transparent)}
+.editing .prose .editText{display:block;field-sizing:content;width:100%;min-height:1lh;padding:0;margin:0;resize:none;overflow:hidden;background:none;border:0;outline:none;font:inherit;letter-spacing:inherit;text-align:inherit;color:inherit;caret-color:var(--gold);text-wrap:pretty;line-break:strict;white-space:pre-wrap;overflow-wrap:anywhere;scroll-margin-block:90px}
+.editing .editPreview,.editing .editPreview *{cursor:text}
+.editing .editPreview :is(button,a){pointer-events:none}
+.editing .editPreview:hover{background:var(--tint)}
+.editing .editText::selection{background:color-mix(in srgb,var(--gold) 22%,transparent)}
+@media(max-width:760px),(pointer:coarse){header .icon{width:44px;height:44px}header{gap:2px}}
+@media(max-width:560px){
+ .editing header{padding-inline:6px}
+ .editing header [data-act=edit]{padding-inline:8px}
+ .editing header .original{display:none}
+ #editState{font-size:.8125rem;flex-direction:column;gap:0;margin:0;overflow-wrap:anywhere}
+}
+@media(max-width:440px){
+ #readingContext{display:none}
+ .editing header [data-act=edit] svg{display:none}
+ .editing header:has(#editState :is(button,a)) [data-act=star]{display:none}
+}
