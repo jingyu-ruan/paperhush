@@ -64,10 +64,47 @@ async function check(browser, scale) {
   await page.locator('#uiProbe').evaluate(n => n.remove())
   await fonts('#list .row span')
   await fonts('#list .row time', /^Inter\b/)
-  await page.locator('main').focus()
-  await press('e')
   const edit = page.locator('header [data-act=edit]')
   const cancel = page.locator('.editCancel')
+  // Hold the pointer through the pressed state. A keyboard shortcut never exercises :active.
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await edit.hover()
+  await page.mouse.down()
+  const pressed = await edit.evaluate(button => {
+    for (const a of button.getAnimations({subtree:true})) a.finish()
+    const icon = button.querySelector('svg')
+    const ratio = icon.getBoundingClientRect().width / parseFloat(getComputedStyle(icon).width)
+    // Sample the label as soon as the pencil is replaced, before a short transition can finish.
+    const observer = new MutationObserver(() => {
+      observer.disconnect()
+      const text = document.createRange()
+      text.selectNodeContents(button)
+      const bounds = () => {
+        const {x,y,width,height} = text.getBoundingClientRect()
+        return [x,y,width,height]
+      }
+      const start = bounds()
+      const transitions = button.getAnimations()
+      for (const a of transitions) a.currentTime = a.effect.getTiming().duration / 2
+      const middle = bounds()
+      for (const a of transitions) a.finish()
+      window.editFrames = [start,middle,bounds()]
+    })
+    observer.observe(button,{childList:true})
+    return ratio
+  })
+  await page.mouse.up()
+  assert.ok(pressed < 1,'Pencil should retain press feedback')
+  await page.waitForFunction(() => window.editFrames)
+  const [start,middle,end] = await page.evaluate(() => window.editFrames)
+  assert.deepEqual(start,end,'完成 must be stable from the first frame')
+  assert.deepEqual(middle,end,'完成 must not bounce during release')
+  assert.equal(await edit.innerText(),'完成')
+  await edit.click()
+  await page.mouse.move(640,400)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('main').focus()
+  await press('e')
   assert.equal(await edit.innerText(),'完成')
   assert.ok(await cancel.isHidden())
   await fonts('header [data-act=edit]')

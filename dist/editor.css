@@ -5,6 +5,10 @@ header .original:hover,header .original:focus-visible{color:var(--ink);backgroun
 header:has(#editState:not(:empty)) #readingContext,#editState:empty{display:none}
 #editState{font-size:.875rem;line-height:1.4;text-align:center;display:flex;align-items:center;gap:6px;margin-inline-end:6px}
 #editState button,#editState a{color:var(--gold);padding:3px 4px;font:inherit;white-space:nowrap}
+/* Only the pencil shrinks. The same button hosts the label immediately on release. */
+header .icon[data-act=edit]:active{scale:none}
+header [data-act=edit] svg{transition:scale var(--t120)}
+header [data-act=edit]:active svg{scale:.97}
 .editing header.quiet{opacity:1!important;transform:none!important}
 .editing header :is(.editCancel,[data-act=edit]){
  position:relative;width:auto;min-width:60px;white-space:nowrap;padding:0 12px;
