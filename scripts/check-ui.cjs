@@ -12,9 +12,50 @@ const executablePath = [process.env.CHROMIUM_PATH, chromium.executablePath(),
     ['Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe'].map(p => path.join(process.env[key] || '',p)))
 ].find(p => p && path.isAbsolute(p) && fs.existsSync(p))
 
-async function check(browser, scale) {
+async function checkShortcuts(page, mod, label) {
+  const press = key => page.keyboard.press(mod+'+'+key)
+  const side = page.locator('header [data-act=side]')
+  const edit = page.locator('header [data-act=edit]')
+  const search = page.locator('#q')
+  const directory = label+' \\'
+  await side.waitFor()
+  assert.equal(await page.locator('#search kbd').innerText(),label+' K')
+  assert.equal(await search.getAttribute('aria-keyshortcuts'),mod+'+K')
+  assert.equal(await side.getAttribute('aria-keyshortcuts'),mod+'+\\')
+  await side.hover()
+  const cap = page.locator('#shortcutHint:not([hidden]) kbd')
+  assert.equal(await cap.innerText(),directory)
+  await page.mouse.move(660,390)
+  await page.keyboard.down(mod)
+  await page.waitForSelector('body.showKeys')
+  assert.equal(await side.evaluate(el => getComputedStyle(el,'::before').content),JSON.stringify(directory))
+  await page.keyboard.up(mod)
+  await press('Backslash')
+  assert.equal(await side.getAttribute('aria-expanded'),'false')
+  await press('k')
+  assert.ok(await search.evaluate(el => document.activeElement === el))
+  await page.keyboard.press('Escape')
+  await edit.click()
+  assert.equal(await edit.getAttribute('data-tip'),label+' Enter')
+  assert.equal(await edit.getAttribute('aria-keyshortcuts'),mod+'+Enter')
+  await page.keyboard.insertText('修改')
+  assert.equal(await edit.innerText(),'保存')
+  await edit.hover()
+  assert.equal(await cap.innerText(),label+' Enter')
+  await page.keyboard.press('Escape')
+  await page.locator('#drop').click()
+  assert.equal(await edit.getAttribute('data-tip'),'E')
+  console.log('Platform shortcut labels and keys passed for '+mod)
+}
+
+async function check(browser, scale, mac=false) {
   const ctx = await browser.newContext({deviceScaleFactor:scale, reducedMotion:'reduce', viewport:{width:1280,height:800}})
-  if (process.platform!=='win32') await ctx.addInitScript(() => {
+  if (mac) await ctx.addInitScript(() => {
+    // Safari reports MacIntel without the User-Agent Client Hints API.
+    Object.defineProperty(navigator,'userAgentData',{value:undefined})
+    Object.defineProperty(navigator,'platform',{value:'MacIntel'})
+  })
+  else if (process.platform!=='win32') await ctx.addInitScript(() => {
     Object.defineProperty(navigator,'userAgentData',{value:{platform:'Windows'}})
     Object.defineProperty(navigator,'platform',{value:'Win32'})
   })
@@ -32,6 +73,12 @@ async function check(browser, scale) {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(origin+'#/diary/2025-04-06')
+  if (scale===1) {
+    await checkShortcuts(page,mac?'Meta':'Control',mac?'⌘':'Ctrl')
+    assert.deepEqual(errors,[])
+    if (mac) return ctx.close()
+    await page.reload()
+  }
   const cdp = await ctx.newCDPSession(page)
   await cdp.send('DOM.enable')
   await cdp.send('CSS.enable')
@@ -187,7 +234,10 @@ async function check(browser, scale) {
 async function run(){
   assert.ok(executablePath,'Install Chromium with npx playwright-core install chromium or set CHROMIUM_PATH')
   const browser = await chromium.launch({executablePath})
-  try { for (const scale of [1,1.25]) await check(browser,scale) }
+  try {
+    for (const scale of [1,1.25]) await check(browser,scale)
+    await check(browser,1,true)
+  }
   finally { await browser.close() }
 }
 run().catch(e => { console.error(e); process.exitCode=1 })

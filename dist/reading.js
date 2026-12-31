@@ -1,12 +1,12 @@
 const body=document.body, header=$('header'), rail=$('aside'), grip=$('#resize')
-const shortcuts={random:'R',stars:'S',calendar:'C',recent:'H',original:'O',edit:'E',star:'B',style:'A',side:'Ctrl/⌘ + \\'}
+const shortcuts={random:'R',stars:'S',calendar:'C',recent:'H',original:'O',edit:'E',star:'B',style:'A',side:shortcutLabel('\\')}
 function tip(b){
  const key=shortcuts[b.dataset.shortcut||b.dataset.act]
  if(!key)return
  if(['style','recent','stars','calendar'].includes(b.dataset.act)){b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','box')}
  b.dataset.tip=key
  b.removeAttribute('title')
- b.setAttribute('aria-keyshortcuts',key.length===1?key:'Control+Backslash Meta+Backslash')
+ b.setAttribute('aria-keyshortcuts',b.dataset.act==='side'?shortcutAria('\\'):key)
 }
 document.querySelectorAll('nav button').forEach(tip)
 let origin

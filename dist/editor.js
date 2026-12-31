@@ -49,9 +49,9 @@ const paperEdit=(()=>{
   b.textContent=label
   b.setAttribute('aria-label',label==='保存'?'保存并退出编辑':label==='完成'?'完成编辑':label)
   b.disabled=busy
-  b.dataset.tip=busy?'':(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ Enter':'Ctrl Enter')
+  b.dataset.tip=busy?'':shortcutLabel('Enter')
   if(busy)b.removeAttribute('aria-keyshortcuts')
-  else b.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
+  else b.setAttribute('aria-keyshortcuts',shortcutAria('Enter'))
  }
  const leave=$('#leave')
  function abandon(){

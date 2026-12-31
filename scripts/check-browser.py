@@ -223,8 +223,9 @@ def check_editing(browser, errors):
     page.locator('header [data-act=side]').click()
     old = page.locator('.prose > p').first.bounding_box()
     page.keyboard.press('e')
-    assert edit.get_attribute('aria-keyshortcuts') == 'Control+Enter Meta+Enter'
-    assert edit.get_attribute('data-tip') == 'Ctrl Enter'
+    apple = page.evaluate("/^Mac/i.test(navigator.platform)")
+    assert edit.get_attribute('aria-keyshortcuts') == ('Meta+Enter' if apple else 'Control+Enter')
+    assert edit.get_attribute('data-tip') == ('⌘ Enter' if apple else 'Ctrl Enter')
     first = page.locator('.editText').first
     assert first.input_value().startswith('书店')
     after = first.bounding_box()

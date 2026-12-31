@@ -1,4 +1,8 @@
-const windowsUI=/^Win/i.test(navigator.userAgentData?.platform||navigator.platform||'')
+const uiPlatform=navigator.userAgentData?.platform||navigator.platform||''
+const windowsUI=/^Win/i.test(uiPlatform)
+const appleUI=/^(Mac|iOS|iPhone|iPad|iPod)/i.test(uiPlatform)
+const shortcutLabel=key=>(appleUI?'⌘ ':'Ctrl ')+key
+const shortcutAria=key=>(appleUI?'Meta+':'Control+')+key
 document.body.classList.toggle('windows-ui',windowsUI)
 const $=s=>document.querySelector(s), main=$('main'), box=$('dialog'), list=$('#list'), q=$('#q')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')

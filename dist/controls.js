@@ -1,6 +1,7 @@
 const panels=['stars','recent','calendar','style']
 const nav=$('nav')
-$('#search kbd').textContent=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'
+$('#search kbd').textContent=shortcutLabel('K')
+q.setAttribute('aria-keyshortcuts',shortcutAria('K'))
 const specs={
  size:['字号',...sizeLimits,1,[14,18,22,26]],
  weight:['字重',300,600,1,[300,400,500,600]],
