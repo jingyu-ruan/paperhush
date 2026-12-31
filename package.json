@@ -3,13 +3,15 @@
   "private": true,
   "description": "Offline-first Chinese Markdown reader. Tooling only, no runtime packages.",
   "scripts": {
-    "check": "node scripts/verify.cjs && node scripts/check-reader.cjs",
+    "check": "node scripts/verify.cjs && node scripts/check-reader.cjs && npm run check:ui",
     "test": "npm run check",
     "context": "node scripts/context.cjs",
-    "preview": "python3 scripts/preview.py"
+    "preview": "python3 scripts/preview.py",
+    "check:ui": "node scripts/check-ui.cjs"
   },
   "devDependencies": {
-    "jsdom": "28.1.0"
+    "jsdom": "28.1.0",
+    "playwright-core": "1.66.1"
   },
   "engines": {
     "node": "^20.19.0 || ^22.12.0 || >=24.0.0"

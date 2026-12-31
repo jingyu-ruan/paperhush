@@ -3,14 +3,14 @@ const paperEdit=(()=>{
  const {contentRepo:repo,editable}=document.documentElement.dataset
  const enabled=editable!==undefined
  icons.Pencil='<path d="m15 5 4 4M20.6 7.4a2.83 2.83 0 0 0-4-4L4.2 15.8l-1.5 5.5 5.5-1.5Z"/>'
- icons.FileText='<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v5a1 1 0 0 0 1 1h5M8 12h8M8 16h6"/>'
+ icons.GitHub='<path d="M9 22v-3.2a4.3 4.3 0 0 1 1-3.2c-3.4-.4-7-1.6-7-7A5.5 5.5 0 0 1 4.5 5a5.2 5.2 0 0 1 .15-3.6S5.85 1 8.7 2.8a13 13 0 0 1 6.6 0c2.85-1.8 4.05-1.4 4.05-1.4A5.2 5.2 0 0 1 19.5 5 5.5 5.5 0 0 1 21 8.6c0 5.4-3.6 6.6-7 7a4.3 4.3 0 0 1 1 3.2V22M9 19c-6 2-5-3-8-3"/>'
  let session=null,generation=0,timer
  const key=p=>'paper.edit.v1:'+p
  function tools(d){
   let link=''
   if(/^[\w.-]+\/[\w.-]+$/.test(repo||'')){
    const path=d.path.split('/').map(encodeURIComponent).join('/')
-   link='<a class="icon original" data-shortcut="original" target="_blank" rel="noopener noreferrer" aria-label="查看原文" href="https://github.com/'+repo+'/blob/main/'+esc(path)+'">'+svg('FileText')+'</a>'
+   link='<a class="icon original" data-shortcut="original" target="_blank" rel="noopener noreferrer" aria-label="查看原文" href="https://github.com/'+repo+'/blob/main/'+esc(path)+'">'+svg('GitHub')+'</a>'
   }
   const middle='<span id="readingContext" hidden></span><div class="spacer"></div>'
   let notice=''
@@ -39,15 +39,40 @@ const paperEdit=(()=>{
   state.textContent=text
   if(transient)timer=setTimeout(()=>state.textContent='',2600)
  }
- function button(label,symbol){
-  const b=$('header [data-act=edit]')
-  b.innerHTML=svg(symbol)+'<span>'+label+'</span>'
-  b.setAttribute('aria-label',label==='完成'?'保存并退出编辑':label)
-  b.disabled=!!session.busy
-  b.dataset.tip=b.disabled?'':(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ Enter':'Ctrl Enter')
-  if(b.disabled)b.removeAttribute('aria-keyshortcuts')
+ function paint(){
+  const b=$('header [data-act=edit]'),cancel=$('.editCancel')
+  const {busy,next,original,error}=session,dirty=next!==original
+  cancel.hidden=!dirty
+  cancel.disabled=busy
+  const label=busy?'保存中':!dirty?'完成':error?'重试':'保存'
+  if(b.textContent===label)return
+  b.textContent=label
+  b.setAttribute('aria-label',label==='保存'?'保存并退出编辑':label==='完成'?'完成编辑':label)
+  b.disabled=busy
+  b.dataset.tip=busy?'':(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ Enter':'Ctrl Enter')
+  if(busy)b.removeAttribute('aria-keyshortcuts')
   else b.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
  }
+ const leave=$('#leave')
+ function abandon(){
+  if(!session||session.busy||leave.open)return
+  dismissHint()
+  if(session.next===session.original){exit(cur);return}
+  leave.showModal()
+ }
+ function resume(){
+  leave.close()
+  session?.last?.focus({preventScroll:true})
+ }
+ $('#resume').onclick=resume
+ $('#drop').onclick=()=>{leave.close();exit(cur)}
+ leave.oncancel=e=>{e.preventDefault();resume()}
+ leave.onkeydown=e=>e.stopPropagation()
+ window.addEventListener('keydown',e=>{
+  if(!session||e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.keyCode===229||e.repeat)return
+  if(box.open||body.classList.contains('show')||!note.hidden||e.target.closest('aside,dialog'))return
+  e.preventDefault();e.stopImmediatePropagation();abandon()
+ },true)
  function collect(){
   const {base,blocks,eol}=session
   let out='',last=0
@@ -78,7 +103,9 @@ const paperEdit=(()=>{
  })
  function changed(){
   const ok=cache()
-  if(!session.error)message(session.next===session.base?'编辑中':ok?'草稿已暂存':'草稿未暂存')
+  if(session.next===session.original)session.error=false
+  if(!session.error)message(ok?'':'草稿未暂存')
+  paint()
  }
  function mount(block,node,focus=false,offset=0){
   const field=document.createElement('textarea')
@@ -89,6 +116,7 @@ const paperEdit=(()=>{
   const wrapper=document.createElement(node.matches('h1,h2,h3,h4,h5,h6')?node.localName:'p')
   wrapper.className='editBlock'
   node.replaceWith(wrapper);wrapper.append(field)
+  field.onfocus=()=>{if(session)session.last=field}
   field.oninput=()=>{size(field);changed()}
   field.onkeydown=e=>{
    if(e.isComposing||e.keyCode===229)return
@@ -187,12 +215,16 @@ const paperEdit=(()=>{
   session={original:draft?.base??cur.md,base:draft?.next??cur.md,next:draft?.next??cur.md,
    restored:!!draft,eol:cur.md.match(/\r\n?|\n/)?.[0]||'\n',busy:false}
   body.classList.add('editing');header.classList.remove('quiet')
-  button('完成','Check');message('编辑中')
+  message('')
   const cancel=document.createElement('button')
-  cancel.className='icon editCancel';cancel.dataset.tip=''
-  cancel.setAttribute('aria-label','取消编辑');cancel.innerHTML=svg('X',16)
-  cancel.onclick=()=>{if(!session.busy&&(session.next===session.original||confirm('放弃这篇文章的未提交修改？')))exit(cur)}
-  $('#editState').before(cancel)
+  cancel.className='editCancel'
+  cancel.textContent='取消'
+  cancel.dataset.tip='Esc'
+  cancel.setAttribute('aria-label','取消编辑')
+  cancel.setAttribute('aria-keyshortcuts','Escape')
+  cancel.onclick=abandon
+  $('#editState').after(cancel)
+  paint()
   draw(session)
   refresh();main.scrollTop=y;restore(point)
   const first=session.blocks.find(b=>(b.field||b.node).getBoundingClientRect().bottom>header.offsetHeight)||session.blocks[0]
@@ -218,8 +250,7 @@ const paperEdit=(()=>{
  function freeze(on){
   session.busy=on
   for(const b of session.blocks)if(b.field)b.field.readOnly=on
-  $('.editCancel').disabled=on
-  button(on?'保存中':'完成','Check')
+  paint()
  }
  function failure(status){
   session.error=true
@@ -237,16 +268,15 @@ const paperEdit=(()=>{
    }
    state.append(copy)
   }
-  button('重试','RefreshCw')
  }
  async function finish(to){
   const s=session
-  if(!s||s.busy)return
+  if(!s||s.busy||leave.open)return
   dismissHint();closeDrawer();dismissPanel()
   cache()
   if(s.next===s.original){exit(cur,to);return}
   if(!s.next.replace(/^\uFEFF?# +[^\r\n]*(?:\r?\n|$)/,'').trim()){failure(400);return}
-  freeze(true);message('正在保存…')
+  freeze(true);message('')
   try{
    const res=await fetch('/api/edit',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({path:cur.path,base:s.original,next:s.next}),signal:AbortSignal.timeout(25000)})

@@ -3,9 +3,9 @@
   "name": "Reader / 纸间",
   "runtime": "Buildless static HTML, CSS and ordered classic scripts. No runtime dependency installation.",
   "start": ["AGENTS.md","docs/design.md","docs/verification.md"],
-  "commands": {"setup":"npm ci --ignore-scripts","verify":"npm run check","sample":"npm run preview"},
+  "commands": {"setup":"npm ci --ignore-scripts","verify":"npm run check","ui":"npm run check:ui","sample":"npm run preview"},
   "areas": {
-    "appearance": {"files":["dist/style.css","dist/sand.css","dist/app.js"],"symbols":["--ui","themes","windowsUI"],"manual":"Windows 100% and 125%, light/dark, Inter tabular dates"},
+    "appearance": {"files":["dist/style.css","dist/sand.css","dist/app.js","scripts/check-ui.cjs"],"symbols":["--ui","themes","windowsUI"],"manual":"Windows 100% and 125%, light/dark, Inter tabular dates"},
     "typography": {"files":["dist/typography.js","dist/style.css","dist/font-license.txt"],"symbols":["fitLines","setType","keepPhrases"],"manual":"CJK fallback, font swap, anchors and inline code"},
     "settings": {"files":["dist/controls.js","dist/app.js","dist/style.css"],"symbols":["specs","refreshSettings","adjust"],"manual":"Switch fonts rapidly, drag, preset, number input, keyboard"},
     "hover": {"files":["dist/controls.js","dist/reading.js","dist/app.js"],"symbols":["hoverPanel","approachesPanel","place","dialog"],"manual":"Diagonal transit, adjacent switch, touch, Escape and reduced motion"},

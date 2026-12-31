@@ -1,0 +1,156 @@
+// Verify the fonts actually supplying glyphs. A computed stack alone can't detect missing WOFF2 files.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {chromium} = require('playwright-core')
+const dist = path.resolve(__dirname, '../dist')
+const origin = 'https://reader.test/'
+const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace('<html ', '<html data-editable ')
+const executablePath = [process.env.CHROMIUM_PATH, chromium.executablePath(),
+  '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ...['PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'].flatMap(key =>
+    ['Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe'].map(p => path.join(process.env[key] || '',p)))
+].find(p => p && path.isAbsolute(p) && fs.existsSync(p))
+
+async function check(browser, scale) {
+  const ctx = await browser.newContext({deviceScaleFactor:scale, reducedMotion:'reduce', viewport:{width:1280,height:800}})
+  if (process.platform!=='win32') await ctx.addInitScript(() => {
+    Object.defineProperty(navigator,'userAgentData',{value:{platform:'Windows'}})
+    Object.defineProperty(navigator,'platform',{value:'Win32'})
+  })
+  await ctx.route('**/*', route => {
+    const url = route.request().url()
+    if (url === origin) return route.fulfill({contentType:'text/html',body:html})
+    const asset = url.slice(origin.length)
+    if (!url.startsWith(origin) || !/^(articles\.json|[\w.-]+\.(js|css|woff2|svg))$/.test(asset)) return route.abort()
+    const file = path.join(dist, asset === 'articles.json' ? 'example.json' : asset)
+    if (fs.lstatSync(file).isSymbolicLink()) return route.abort()
+    return route.fulfill({path:file})
+  })
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(origin+'#/diary/2025-04-06')
+  const cdp = await ctx.newCDPSession(page)
+  await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
+  async function fonts(selector, expected=/^Noto Sans SC\b/) {
+    const el = page.locator(selector).first()
+    await el.waitFor()
+    const stack = await el.evaluate(async n => {
+      const family = getComputedStyle(n).fontFamily
+      await document.fonts.ready
+      return family.replace(/[" ]/g,'')
+    })
+    assert.match(stack, /^InterReader,ReaderSans,ExtraSans,/, selector+' uses '+stack)
+    const {root} = await cdp.send('DOM.getDocument')
+    const {nodeId} = await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector})
+    const {fonts} = await cdp.send('CSS.getPlatformFontsForNode',{nodeId})
+    assert.ok(fonts.length && fonts.every(f => f.isCustomFont && expected.test(f.familyName)),
+      selector+' at '+scale+'x rendered with '+JSON.stringify(fonts))
+  }
+  const press = key => page.keyboard.press(key)
+  await page.waitForSelector('h1')
+  await page.evaluate(() => {
+    // A new control outside the existing panels must inherit the same default.
+    const probe = document.createElement('button')
+    probe.id='uiProbe'
+    probe.textContent='取消，保存。'
+    document.body.append(probe)
+    if (devicePixelRatio>1) { prefs.theme=3; prefs.font=1; apply() }
+  })
+  await fonts('#uiProbe')
+  await page.locator('#uiProbe').evaluate(n => n.remove())
+  await fonts('#list .row span')
+  await fonts('#list .row time', /^Inter\b/)
+  await page.locator('main').focus()
+  await press('e')
+  const edit = page.locator('header [data-act=edit]')
+  const cancel = page.locator('.editCancel')
+  assert.equal(await edit.innerText(),'完成')
+  assert.ok(await cancel.isHidden())
+  await fonts('header [data-act=edit]')
+  await press('Escape')
+  assert.equal(await page.locator('.editText').count(),0)
+  await press('e')
+  const field = page.locator('.editText').first()
+  const initial = await field.inputValue()
+  await page.keyboard.insertText('修改。')
+  assert.equal(await edit.innerText(),'保存')
+  await fonts('header [data-act=edit]')
+  await fonts('.editCancel')
+  await cancel.hover()
+  await page.waitForSelector('#shortcutHint:not([hidden])')
+  assert.equal(await page.locator('#shortcutHint').textContent(),'取消编辑Esc')
+  await fonts('#shortcutHint', /^(Noto Sans SC|Inter)\b/)
+  await field.dispatchEvent('keydown',{key:'Escape',isComposing:true})
+  assert.ok(await page.locator('#leave').isHidden())
+  // Capture the first style update after each real Esc. Polling would miss short fades on busy runners.
+  async function escapeDialog(open, duration) {
+    await page.evaluate(() => {
+      const dialog = document.querySelector('#leave')
+      window.leaveFrames = null
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        const animations = dialog.getAnimations({subtree:true}).filter(a => a.effect.target === dialog)
+        const frames = {}
+        for (const a of animations) {
+          const target = a.effect.pseudoElement || 'dialog'
+          const ms = a.effect.getTiming().duration
+          if (a.transitionProperty === 'opacity') {
+            const values = a.effect.getKeyframes().map(k => Number(k.opacity))
+            a.currentTime = ms/2
+            const opacity = Number(getComputedStyle(dialog,a.effect.pseudoElement).opacity)
+            frames[target] = {ms, values, fading:opacity>0 && opacity<1}
+          }
+        }
+        window.leaveFrames = {open:dialog.open, frames, count:animations.length}
+        // Finish this direction before testing the reverse. No sleeps or wall-clock tolerances.
+        for (const a of animations) a.finish()
+      })
+      observer.observe(dialog,{attributes:true,attributeFilter:['open']})
+    })
+    await press('Escape')
+    const result = await page.evaluate(() => window.leaveFrames)
+    const step = open ? 'Esc open' : 'Esc close'
+    assert.equal(result?.open, open, step)
+    if (!duration) {
+      assert.equal(result.count,0,step+' must be instant with reduced motion')
+    } else {
+      for (const layer of ['dialog','::backdrop']) {
+        assert.deepEqual(result.frames[layer], {
+          ms:duration, values:open ? [0,1] : [1,0], fading:true
+        }, step+' '+layer+' must visibly fade at '+scale+'x')
+      }
+    }
+  }
+  await escapeDialog(true,0)
+  await fonts('#leaveTitle')
+  await fonts('#drop')
+  await fonts('#resume')
+  assert.equal(await page.evaluate(() => document.activeElement.id),'resume')
+  await escapeDialog(false,0)
+  assert.ok(await field.evaluate(n => document.activeElement===n && n.selectionStart===3))
+  assert.equal(await field.inputValue(),'修改。'+initial)
+  await cancel.click()
+  await press('Enter')
+  assert.equal(await field.inputValue(),'修改。'+initial)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await escapeDialog(true,180)
+  await escapeDialog(false,120)
+  assert.ok(await field.evaluate(n => document.activeElement===n && n.selectionStart===3))
+  await cancel.click()
+  await page.locator('#drop').click()
+  assert.equal(await page.locator('.prose p').first().innerText(), initial)
+  assert.deepEqual(errors,[])
+  await ctx.close()
+  console.log('Windows UI fonts, editing and Esc fades passed in Chromium at '+scale+'x')
+}
+async function run(){
+  assert.ok(executablePath,'Install Chromium with npx playwright-core install chromium or set CHROMIUM_PATH')
+  const browser = await chromium.launch({executablePath})
+  try { for (const scale of [1,1.25]) await check(browser,scale) }
+  finally { await browser.close() }
+}
+run().catch(e => { console.error(e); process.exitCode=1 })

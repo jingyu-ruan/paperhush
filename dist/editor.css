@@ -6,22 +6,55 @@ header:has(#editState:not(:empty)) #readingContext,#editState:empty{display:none
 #editState{font-size:.875rem;line-height:1.4;text-align:center;display:flex;align-items:center;gap:6px;margin-inline-end:6px}
 #editState button,#editState a{color:var(--gold);padding:3px 4px;font:inherit;white-space:nowrap}
 .editing header.quiet{opacity:1!important;transform:none!important}
-.editing header [data-act=edit]{width:auto;gap:5px;padding:0 12px;font-size:.875rem;font-weight:500;color:var(--gold);background:color-mix(in srgb,var(--gold) 11%,transparent)}
-.editing header [data-act=edit]:hover{background:color-mix(in srgb,var(--gold) 17%,transparent)}
+.editing header :is(.editCancel,[data-act=edit]){
+ position:relative;width:auto;min-width:60px;white-space:nowrap;padding:0 12px;
+ font:500 .875rem/20px var(--ui);border-radius:var(--radius-md)
+}
+.editCancel[hidden]{display:none}
+.editing header .editCancel{height:var(--bar-control);color:color-mix(in srgb,var(--ink) 87%,var(--paper))}
+.editing header .editCancel:hover{color:var(--ink)}
+.editing header [data-act=edit],#resume{
+ color:color-mix(in srgb,var(--gold) 76%,var(--ink));
+ background:color-mix(in srgb,var(--gold) 11%,transparent)
+}
+#leave{inset:0;margin:auto;width:min(288px,calc(100vw - 32px));padding:24px 20px 20px}
+#leave::backdrop{background:#19171226}
+#leave h2{margin:0 0 20px;font:600 1rem/24px var(--ui);text-align:center}
+#leave div{display:flex;gap:12px;flex-wrap:wrap}
+#leave button{flex:1 1 5.5rem;padding:8px;min-height:40px;font:500 .875rem/20px var(--ui)}
+#leave button:focus-visible{outline-offset:1px}
+#drop{color:color-mix(in srgb,var(--ink) 56%,#d85331)}
+#drop:hover{background:color-mix(in srgb,#d85331 8%,transparent)}
+#resume:hover,.editing header [data-act=edit]:hover{background:color-mix(in srgb,var(--gold) 17%,transparent)}
 .editing .prose .editText{display:block;field-sizing:content;width:100%;min-height:1lh;padding:0;margin:0;resize:none;overflow:hidden;background:none;border:0;outline:none;font:inherit;letter-spacing:inherit;text-align:inherit;color:inherit;caret-color:var(--gold);text-wrap:pretty;line-break:strict;white-space:pre-wrap;overflow-wrap:anywhere;scroll-margin-block:90px}
 .editing .editPreview,.editing .editPreview *{cursor:text}
 .editing .editPreview :is(button,a){pointer-events:none}
 .editing .editPreview:hover{background:var(--tint)}
 .editing .editText::selection{background:color-mix(in srgb,var(--gold) 22%,transparent)}
-@media(max-width:760px),(pointer:coarse){header .icon{width:44px;height:44px}header{gap:2px}}
+@media(max-width:760px),(pointer:coarse){#leave button,.editing header .editCancel{min-height:44px}header .icon{width:44px;height:44px}header{gap:2px}}
 @media(max-width:560px){
  .editing header{padding-inline:6px}
- .editing header [data-act=edit]{padding-inline:8px}
+ .editing header :is(.editCancel,[data-act=edit]){min-width:48px;padding-inline:8px}
  .editing header .original{display:none}
  #editState{font-size:.8125rem;flex-direction:column;gap:0;margin:0;overflow-wrap:anywhere}
 }
 @media(max-width:440px){
  #readingContext{display:none}
- .editing header [data-act=edit] svg{display:none}
+ .editing #editState{min-width:0}
  .editing header:has(#editState :is(button,a)) [data-act=star]{display:none}
+}
+
+/* The native dialog handles focus immediately, independent of the visual transition. */
+#leave:not([open]),#leave:not([open])::backdrop{pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ #leave,#leave::backdrop{
+  opacity:0;animation:none;
+  transition:opacity var(--t120) cubic-bezier(.4,0,1,1),display var(--t120) allow-discrete,overlay var(--t120) allow-discrete
+ }
+ #leave[open],#leave[open]::backdrop{
+  opacity:1;transition-duration:var(--t180);transition-timing-function:var(--ease)
+ }
+ @starting-style{
+  #leave[open],#leave[open]::backdrop{opacity:0}
+ }
 }

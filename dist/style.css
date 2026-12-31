@@ -363,9 +363,8 @@ footer button.next:hover svg{transform:translateX(3px)}
 }
 
 /* Reuse the reading face for small Windows UI text. Keep Latin digits in Inter. */
-.windows-ui :is(aside,dialog,#shortcutHint,#previewNote,#matches,#missingLink){
- --ui:InterReader,ReaderSans,ExtraSans,var(--ui-system);
- font-family:var(--ui)
+body.windows-ui{
+ --ui:InterReader,ReaderSans,ExtraSans,var(--ui-system)
 }
 .windows-ui #list .row:not(.active,.picked,:hover){
  color:color-mix(in srgb,var(--ink) 87%,var(--paper))

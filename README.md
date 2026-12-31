@@ -23,7 +23,7 @@ npm run check
 npm run preview
 ```
 
-索引命令不需要安装依赖。测试使用 Node.js 20.19+（20.x）、22.12+（22.x）或 24+。预览使用 Python 3，启动时生成独立示例副本，修改后重启即可。静态站点仍可直接使用，不依赖 Node.js。
+界面测试需要 Chromium 内核的浏览器。可用本机 Chrome、Edge、Chromium 或用 `CHROMIUM_PATH` 指定可执行文件。没有浏览器时运行 `npx playwright-core install chromium`。索引命令不需要安装依赖。测试使用 Node.js 20.19+（20.x）、22.12+（22.x）或 24+。预览使用 Python 3，启动时生成独立示例副本，修改后重启即可。静态站点仍可直接使用，不依赖 Node.js。
 
 ## 用示例试读
 
@@ -81,9 +81,9 @@ python3 scripts/collect.py ~/Documents/notes
 
 ## 原文和正文编辑
 
-默认只读。配置 `data-content-repo="owner/repo"` 后，目录右侧的折角文档图标「查看原文」在新标签页打开当前文章在 GitHub main 分支的文件。展开目录会定位当前篇。目录收起且篇首滚出视野时，顶栏空间足够才显示日期或札记标题。
+默认只读。配置 `data-content-repo="owner/repo"` 后，目录右侧的线描 GitHub 图标「查看原文」在新标签页打开当前文章在 GitHub main 分支的文件。展开目录会定位当前篇。目录收起且篇首滚出视野时，顶栏空间足够才显示日期或札记标题。
 
-支持写回的私有部署可在 HTML 根元素增加 `data-editable`。点书签左侧的铅笔进入编辑。普通段落可直接输入，带格式的块点开后显示该块的 Markdown。点「完成」、在正文按 Ctrl / ⌘ + Enter 或换篇时提交修改。点 × 可取消。刷新后回到只读，再点铅笔可恢复本标签页的草稿。关闭标签页可能清除草稿，离开前请确认保存成功。
+支持写回的私有部署可在 HTML 根元素增加 `data-editable`。点书签左侧的铅笔进入编辑。普通段落可直接输入，带格式的块点开后显示该块的 Markdown。没改字时点「完成」或按 Esc 直接退出。改过字后点「保存」、在正文按 Ctrl / ⌘ + Enter 或换篇时提交修改。点「取消」或按 Esc 会先询问是否放弃，再按 Esc 继续编辑。刷新后回到只读，再点铅笔可恢复本标签页的草稿。关闭标签页可能清除草稿，离开前请确认保存成功。
 
 启用编辑前，在同源服务端实现 `POST /api/edit`。先核对用户身份、请求来源、写入权限和 JSON 类型，再调用 [editArticle](server/edit.mjs)。传入请求体 `{path,base,next}`、当前用户的索引 `list`、使用服务端凭证访问固定仓库的 `request(route,data)`（省略 data 时 GET，否则 PUT）及更新缓存的 `remember(path,base,next)`。使用返回的 status 和 JSON 响应，成功时必须有 commit。远端已改动返回 409，保留草稿。令牌只在服务端使用，静态示例无需配置写入功能。
 
