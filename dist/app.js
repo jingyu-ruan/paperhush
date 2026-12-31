@@ -336,7 +336,7 @@ function read(d,keep=false,source){
  if(!keep){dismissPanel();closeDrawer();main.scrollTop=0}
  document.title=d.title;if(!keep)head();sidebar(!keep,smooth)
  header.classList.remove('quiet')
- header.querySelectorAll('button').forEach(tip)
+ header.querySelectorAll('button,[data-shortcut]').forEach(tip)
  let date=displayDate(d)
  let weekday=d.date&&!d.tab?'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
  $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,'0 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)

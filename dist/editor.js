@@ -3,19 +3,19 @@ const paperEdit=(()=>{
  const {contentRepo:repo,editable}=document.documentElement.dataset
  const enabled=editable!==undefined
  icons.Pencil='<path d="m15 5 4 4M20.6 7.4a2.83 2.83 0 0 0-4-4L4.2 15.8l-1.5 5.5 5.5-1.5Z"/>'
- icons.GitHub='<path d="M9 22v-3.2a4.3 4.3 0 0 1 1-3.2c-3.4-.4-7-1.6-7-7A5.5 5.5 0 0 1 4.5 5a5.2 5.2 0 0 1 .15-3.6S5.85 1 8.7 2.8a13 13 0 0 1 6.6 0c2.85-1.8 4.05-1.4 4.05-1.4A5.2 5.2 0 0 1 19.5 5 5.5 5.5 0 0 1 21 8.6c0 5.4-3.6 6.6-7 7a4.3 4.3 0 0 1 1 3.2V22M9 19c-6 2-5-3-8-3"/>'
+ icons.FileText='<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v5a1 1 0 0 0 1 1h5M8 12h8M8 16h6"/>'
  let session=null,generation=0,timer
  const key=p=>'paper.edit.v1:'+p
  function tools(d){
   let link=''
   if(/^[\w.-]+\/[\w.-]+$/.test(repo||'')){
    const path=d.path.split('/').map(encodeURIComponent).join('/')
-   link='<a class="icon original" data-tip="" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看原文" href="https://github.com/'+repo+'/blob/main/'+esc(path)+'">'+svg('GitHub')+'</a>'
+   link='<a class="icon original" data-shortcut="original" target="_blank" rel="noopener noreferrer" aria-label="查看原文" href="https://github.com/'+repo+'/blob/main/'+esc(path)+'">'+svg('FileText')+'</a>'
   }
   const middle='<span id="readingContext" hidden></span><div class="spacer"></div>'
   let notice=''
   if(enabled)try{if(sessionStorage.getItem(key(d.path)))notice='有草稿'}catch{}
-  const edit='<span id="editState" role="status">'+notice+'</span><button class="icon" data-act="edit" data-tip="" aria-label="编辑正文">'+svg('Pencil')+'</button>'
+  const edit='<span id="editState" role="status">'+notice+'</span><button class="icon" data-act="edit" aria-label="编辑正文">'+svg('Pencil')+'</button>'
   return link+middle+(enabled?edit:'')
  }
  function refresh(){
@@ -44,6 +44,9 @@ const paperEdit=(()=>{
   b.innerHTML=svg(symbol)+'<span>'+label+'</span>'
   b.setAttribute('aria-label',label==='完成'?'保存并退出编辑':label)
   b.disabled=!!session.busy
+  b.dataset.tip=b.disabled?'':(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ Enter':'Ctrl Enter')
+  if(b.disabled)b.removeAttribute('aria-keyshortcuts')
+  else b.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
  }
  function collect(){
   const {base,blocks,eol}=session
@@ -89,7 +92,11 @@ const paperEdit=(()=>{
   field.oninput=()=>{size(field);changed()}
   field.onkeydown=e=>{
    if(e.isComposing||e.keyCode===229)return
-   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();finish();return}
+   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){
+    e.preventDefault()
+    if(!e.repeat&&!e.altKey&&!e.shiftKey)finish()
+    return
+   }
    if(e.key==='Enter'&&!e.shiftKey&&!e.altKey&&block.plain){
     // Use the native undo stack. A single Markdown newline is only a soft break.
     e.preventDefault()
@@ -171,7 +178,7 @@ const paperEdit=(()=>{
  function begin(){
   if(!enabled||!cur||session)return
   if(typeof paperNotes!=='undefined'&&!paperNotes.canEdit(cur.path))return
-  clearMatches();hideNote();immersive(false);dismissHint()
+  clearMatches();hideNote();immersive(false);closeDrawer();dismissHint()
   const point=position(),y=main.scrollTop
   let draft
   try{draft=JSON.parse(sessionStorage.getItem(key(cur.path)))}catch{}

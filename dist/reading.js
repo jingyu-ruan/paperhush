@@ -1,7 +1,7 @@
 const body=document.body, header=$('header'), rail=$('aside'), grip=$('#resize')
-const shortcuts={random:'R',stars:'S',calendar:'C',recent:'H',star:'B',style:'A',side:'Ctrl/⌘ + \\'}
+const shortcuts={random:'R',stars:'S',calendar:'C',recent:'H',original:'O',edit:'E',star:'B',style:'A',side:'Ctrl/⌘ + \\'}
 function tip(b){
- const key=shortcuts[b.dataset.act]
+ const key=shortcuts[b.dataset.shortcut||b.dataset.act]
  if(!key)return
  if(['style','recent','stars','calendar'].includes(b.dataset.act)){b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','box')}
  b.dataset.tip=key
@@ -420,6 +420,11 @@ document.onkeydown=e=>{
  if(!cur||document.getElementById('photo-viewer')||e.isComposing||e.altKey)return
  const key=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){
+  if(key==='enter'&&paperEdit.active&&!e.shiftKey&&!box.open&&!e.target.closest('input,textarea,select,dialog,[contenteditable]')){
+   e.preventDefault()
+   if(!e.repeat)paperEdit.finish()
+   return
+  }
   if(key==='k'||e.code==='Backslash'){
    e.preventDefault();dismissPanel();immersive(false)
    if(key==='k'){toggle(true,true);q.focus();q.select()}else toggle()
@@ -455,6 +460,19 @@ document.onkeydown=e=>{
   return
  }
  const act=Object.keys(shortcuts).find(a=>shortcuts[a].toLowerCase()===key)
+ // These controls are optional. Use the actual anchor for native new-tab
+ // behavior, and never treat a typed E as a request to save or retry.
+ if(act==='original'||act==='edit'){
+  const target=header.querySelector(act==='original'?'a.original':'[data-act=edit]')
+  if(!target||e.defaultPrevented||e.keyCode===229||e.target.isContentEditable||
+     e.target.closest('dialog')||document.querySelector('dialog[open]:not(#box)')||
+     (act==='edit'&&paperEdit.active))return
+  e.preventDefault()
+  header.classList.remove('quiet')
+  dismissPanel()
+  target.click()
+  return
+ }
  // The dice handles R on release or hold, sharing the pointer timer.
  if(act&&act!=='random'){
   e.preventDefault();header.classList.remove('quiet');action(act,$('[data-act="'+act+'"]'))

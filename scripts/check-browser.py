@@ -175,6 +175,7 @@ def check_editing(browser, errors):
         doc['md'] = edit['next']
         r.fulfill(json={'commit': 'test'})
 
+    ctx.route('https://github.com/example/content/**', lambda r: r.fulfill(body='Example'))
     page.route(ORIGIN, host)
     page.route('**/articles.json', lambda r: r.fulfill(json=samples))
     page.route('**/api/edit', save)
@@ -184,6 +185,34 @@ def check_editing(browser, errors):
     page.evaluate('document.fonts.ready')
     assert page.locator('.original').get_attribute('href').endswith('/blob/main/' + doc['path'])
     assert not page.locator('.editText, .crumb, #backTop').count()
+    link = page.get_by_role('link', name='查看原文', exact=True)
+    assert link.get_attribute('target') == '_blank'
+    for control, key, label in [(link, 'O', '查看原文'), (edit, 'E', '编辑正文')]:
+        assert control.get_attribute('aria-keyshortcuts') == key
+        control.hover()
+        page.get_by_role('tooltip').filter(has_text=label + key).wait_for()
+    page.mouse.move(640, 350)
+    page.keyboard.down('Control')
+    page.wait_for_selector('body.showKeys')
+    for control, key in [(link, 'O'), (edit, 'E')]:
+        assert control.evaluate("el => getComputedStyle(el,'::before').content") == '"' + key + '"'
+    page.keyboard.up('Control')
+    with ctx.expect_page(timeout=5000) as opened:
+        page.keyboard.press('o')
+    opened.value.wait_for_load_state()
+    assert opened.value.url == link.get_attribute('href')
+    opened.value.close()
+    page.bring_to_front()
+    query = page.locator('#q')
+    query.press_sequentially('oe')
+    assert query.input_value() == 'oe' and len(ctx.pages) == 1
+    query.press('Escape')
+    query.press('Escape')
+    assert not page.locator('.editText').count()
+    for key in ('e', 'o'):
+        for option in ('repeat', 'isComposing'):
+            page.locator('main').dispatch_event('keydown', {'key': key, option: True})
+    assert not page.locator('.editText').count() and len(ctx.pages) == 1
     date = page.locator('#readingContext')
     assert date.is_hidden()
     page.locator('header [data-act=side]').click()
@@ -193,12 +222,15 @@ def check_editing(browser, errors):
     page.wait_for_function('() => document.querySelector("#readingContext").hidden')
     page.locator('header [data-act=side]').click()
     old = page.locator('.prose > p').first.bounding_box()
-    edit.click()
+    page.keyboard.press('e')
+    assert edit.get_attribute('aria-keyshortcuts') == 'Control+Enter Meta+Enter'
+    assert edit.get_attribute('data-tip') == 'Ctrl Enter'
     first = page.locator('.editText').first
     assert first.input_value().startswith('书店')
     after = first.bounding_box()
     assert abs(old['y'] - after['y']) < 2 and abs(old['height'] - after['height']) < 2, (old, after)
-    edit.click()
+    first.press('Control+Enter')
+    assert edit.get_attribute('aria-keyshortcuts') == 'E'
     assert not requests
     edit.click()
     first.press('Control+End')
@@ -208,6 +240,10 @@ def check_editing(browser, errors):
     assert not first.input_value().endswith('\n')
     first.press('Control+Home')
     page.keyboard.insert_text('新句。')
+    first.press_sequentially('oe')
+    assert first.input_value().startswith('新句。oe书店') and len(ctx.pages) == 1
+    first.press('Backspace')
+    first.press('Backspace')
     first.press('r')
     assert first.input_value().startswith('新句。r书店')
     page.locator('.editPreview').filter(has_text='加粗').click()
@@ -237,6 +273,9 @@ def check_editing(browser, errors):
     page.wait_for_function('() => cur.date !== "2025-04-06"')
     assert len(requests) == 3 and '切换文章' in requests[-1]['next']
     assert not page.locator('.editText').count()
+    assert link.get_attribute('aria-keyshortcuts') == 'O'
+    assert edit.get_attribute('aria-keyshortcuts') == 'E'
+    assert not link.get_attribute('href').endswith(doc['path'])
     ctx.close()
 
 
