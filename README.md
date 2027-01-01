@@ -1,13 +1,13 @@
 <p align="center"><img src="dist/mailang-20.svg" width="44" alt=""></p>
 <h1 align="center">Paperhush · 纸间</h1>
 <p align="center">A Markdown reader for your journals, notes and essays.</p>
-<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="#try-it">Try it</a> · <a href="docs/gallery/README.md">Gallery</a> · <a href="docs/guide.zh-CN.md">Guide (中文)</a></p>
+<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://jingyu-ruan.github.io/paperhush/?lang=en#/diary/2025-04-04">Live demo</a> · <a href="#run-locally">Run locally</a> · <a href="docs/gallery/README.md">Gallery</a> · <a href="docs/guide.zh-CN.md">Guide (中文)</a></p>
 
 > I left the ticket on the windowsill to dry.
 
 You remember the windowsill. Was it April? Search for a word to return to the paragraph, or hold <kbd>R</kbd> to find a line you weren’t looking for. Select the date beneath it to read the whole entry.
 
-## Try it
+## Run locally
 
 From a checkout with Python 3 installed, start the sample library on your computer.
 

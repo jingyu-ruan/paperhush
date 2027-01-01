@@ -28,8 +28,8 @@ npm run preview
 ## 用示例试读
 
 ```bash
-git clone https://github.com/jingyu-ruan/reader.git
-cd reader
+git clone https://github.com/jingyu-ruan/paperhush.git
+cd paperhush
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 

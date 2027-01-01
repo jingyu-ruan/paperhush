@@ -1,13 +1,13 @@
 <p align="center"><img src="dist/mailang-20.svg" width="44" alt=""></p>
 <h1 align="center">纸间 · Paperhush</h1>
 <p align="center">一个为日记、札记和长文设计的 Markdown 阅读器。</p>
-<p align="center"><a href="README.md">English</a> · <a href="#试读">试读</a> · <a href="docs/gallery/README.md">界面与演示</a> · <a href="docs/guide.zh-CN.md">使用指南</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="https://jingyu-ruan.github.io/paperhush/?lang=zh#/diary/2025-04-06">在线试读</a> · <a href="#本地运行">本地运行</a> · <a href="docs/gallery/README.md">界面与演示</a> · <a href="docs/guide.zh-CN.md">使用指南</a></p>
 
 > 书店的窗沿积了一排水珠。
 
 忘了是哪天写的，只记得「水珠」两个字。搜一下，就能回到那一段。想随意翻翻，长按 <kbd>R</kbd>，纸间会从旧日记里抽出一句话。点下方的日期，读完那一天。
 
-## 试读
+## 本地运行
 
 在仓库根目录运行以下命令。只需 Python 3，示例书库与自己的文章分开。
 
