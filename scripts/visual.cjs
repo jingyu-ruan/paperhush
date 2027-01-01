@@ -2,40 +2,51 @@
 const {chromium}=require('playwright-core')
 const {PNG}=require('pngjs')
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict')
-const base='tests/visual', out='visual-results', update=process.argv.includes('--update')
+const out='visual-results'
+const {execFileSync}=require('node:child_process')
+const revision=fs.readFileSync('tests/visual.ref','utf8').trim()
+assert.match(revision,/^[a-f0-9]{40}$/)
+const originals=new Map()
+function original(name){
+  if(!originals.has(name))originals.set(name,execFileSync('git',['show',revision+':dist/'+name],{maxBuffer:4000000}))
+  return originals.get(name)
+}
 async function run(){
-  fs.mkdirSync(base,{recursive:true})
+
   const browser=await chromium.launch({args:['--disable-gpu','--font-render-hinting=none']})
   let failures=0
   try{
     for(const lang of ['zh','en']) for(const mobile of [false,true]) for(let theme=0;theme<4;theme++){
       const id=[lang,mobile?'phone':'desktop',theme].join('-')
       const viewport=mobile?{width:390,height:844}:{width:1200,height:800}
-      const page=await browser.newPage({viewport,reducedMotion:'reduce',locale:'en-US',timezoneId:'UTC'})
-      const errors=[]
-      page.on('pageerror',e=>errors.push(e.message))
-      await page.route('**/*',route=>{
-        const url=new URL(route.request().url())
-        const file=url.pathname.slice(1)||'index.html'
-        if(url.origin!=='https://reader.test'||!/^[\w.-]+$/.test(file))return route.abort()
-        if(file==='articles.json')return route.fulfill({path:'dist/example.json'})
-        if(!/\.(css|html|js|woff2|svg)$/.test(file))return route.abort()
-        return route.fulfill({path:'dist/'+file})
-      })
-      await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{value:'Win32'});Object.defineProperty(navigator,'userAgentData',{value:{platform:'Windows'}})})
-      await page.addInitScript(theme=>localStorage.setItem('paperPrefs',JSON.stringify({theme,font:theme%2})),theme)
-      await page.goto('https://reader.test/?lang='+lang+'#/diary/2025-04-0'+(lang==='en'?4:6))
-      await page.waitForSelector('article h1')
-      if(theme%2===0){
-        await page.keyboard.press('a')
-        await page.waitForSelector('#box .automatic')
+      async function render(reference){
+        const page=await browser.newPage({viewport,reducedMotion:'reduce',locale:'en-US',timezoneId:'UTC'})
+        const errors=[]
+        page.on('pageerror',e=>errors.push(e.message))
+        await page.route('**/*',route=>{
+          const url=new URL(route.request().url())
+          const file=url.pathname.slice(1)||'index.html'
+          if(url.origin!=='https://reader.test'||!/^[\w.-]+$/.test(file))return route.abort()
+          if(file==='articles.json')return route.fulfill({path:'dist/example.json'})
+          if(!/\.(css|html|js|woff2|svg)$/.test(file))return route.abort()
+          return route.fulfill(reference?{body:original(file),contentType:{css:'text/css',html:'text/html',js:'application/javascript',woff2:'font/woff2',svg:'image/svg+xml'}[file.split('.').pop()]}:{path:'dist/'+file})
+        })
+        await page.addInitScript(()=>{Object.defineProperty(navigator,'platform',{value:'Win32'});Object.defineProperty(navigator,'userAgentData',{value:{platform:'Windows'}})})
+        await page.addInitScript(theme=>localStorage.setItem('paperPrefs',JSON.stringify({theme,font:theme%2})),theme)
+        await page.goto('https://reader.test/?lang='+lang+'#/diary/2025-04-0'+(lang==='en'?4:6))
+        await page.waitForSelector('article h1')
+        if(theme%2===0){
+          await page.keyboard.press('a')
+          await page.waitForSelector('#box .automatic')
+        }
+        await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+        assert.deepEqual(errors,[])
+        const png=await page.screenshot({animations:'disabled',caret:'hide'})
+        await page.close()
+        return png
       }
-      await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
-      assert.deepEqual(errors,[])
-      const png=await page.screenshot({animations:'disabled',caret:'hide'})
-      const file=path.join(base,id+'.png')
-      if(update)fs.writeFileSync(file,png)
-      const a=PNG.sync.read(fs.readFileSync(file)), b=PNG.sync.read(png)
+      const before=await render(true), png=await render(false)
+      const a=PNG.sync.read(before), b=PNG.sync.read(png)
       assert.equal(a.width,b.width);assert.equal(a.height,b.height)
       const diff=new PNG({width:a.width,height:a.height})
       let changed=0
@@ -50,8 +61,8 @@ async function run(){
         fs.writeFileSync(path.join(out,id+'.png'),png)
         fs.writeFileSync(path.join(out,id+'-diff.png'),PNG.sync.write(diff))
         console.error(id,changed,'changed pixels')
+        fs.writeFileSync(path.join(out,id+'-before.png'),before)
       }
-      await page.close()
     }
   }finally{await browser.close()}
   assert.equal(failures,0,'Review visual-results before updating references')

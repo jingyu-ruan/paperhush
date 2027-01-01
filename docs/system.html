@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>纸间 · 设计手册</title>
+<link rel="icon" href="../mailang-20.svg"><link rel="stylesheet" href="../sand.css"><link rel="stylesheet" href="../style.css">
+<style>
+html,body{height:auto;overflow:auto}
+body{display:block;margin:auto;max-width:1160px;padding:0 5vw 60px;font:15px/1.7 InterReader,ReaderSans,ExtendedSans,GBSans,sans-serif;--book:LoraReader,ReaderSerif,ExtendedSerif,GBSerif,serif}
+.bar,.grouped,.tabs{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.bar{justify-content:space-between;padding:26px 0;border-bottom:1px solid var(--line)}
+.brand{font:500 24px var(--book);display:flex;align-items:center;gap:10px}
+.brand span{font:14px/1.1 var(--book);border:1px solid #bf5437;color:#bf5437;border-radius:3px;padding:2px;writing-mode:vertical-rl}
+a{color:var(--ink);text-decoration:none}a:hover{color:var(--gold)}
+h1,h2,h3,p{margin:0;font:inherit}
+h1{font:500 clamp(36px,5vw,62px)/1.3 var(--book);margin:42px 0 10px}
+.sub,small,label{color:var(--mute)}
+h2{font-size:17px;margin:34px 0 14px;font-weight:500}
+em{font:14px InterReader;color:var(--gold);margin-right:12px}
+.tabs{gap:10px;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs button{padding:16px;display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--radius-md);font:inherit}
+.tabs button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--ink)!important;outline-offset:4px}
+i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-left:4px}
+.sheet{display:grid;grid-template-columns:1.7fr 1fr;border:1px solid var(--line);border-radius:var(--radius-xl);overflow:hidden}
+.sample{padding:clamp(22px,4vw,48px);min-width:0;overflow-wrap:anywhere}
+#specimen{font:400 18px/1.85 InterReader,ReaderSans,ExtendedSans,GBSans,sans-serif}
+h3{font-size:1.55em;line-height:1.35;margin:12px 0 16px;font-weight:500}
+#specimen p+p{margin-top:1em}
+.panel{padding:26px;background:var(--side);min-width:0}
+.panel label{display:block;margin-top:14px}output{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.panel input{width:100%;accent-color:var(--gold)}
+.panel button{padding:7px 14px;border-radius:var(--radius-sm);font:inherit}
+.panel button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#colors{gap:12px 22px;margin:22px 0;font:13px InterReader,ReaderSans}
+#colors i{border:1px solid var(--line);vertical-align:middle;margin:0 6px 0 0}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.rules div{border-top:1px solid var(--line);padding-top:14px}
+.rules b{display:block;margin-bottom:8px}
+@media(max-width:740px){.sheet,.rules{grid-template-columns:1fr}.tabs{grid-template-columns:1fr 1fr}.tabs button{padding:10px}.bar{gap:10px}.bar a{font-size:13px}}
+</style></head><body>
+<div class="bar"><div class="brand"><img width="30" height="30" src="../mailang-20.svg" alt="">Paperhush<span>纸间</span></div>
+<div class="grouped"><a href="https://github.com/jingyu-ruan/paperhush/blob/main/docs/design.md">设计规范</a><a href="../?lang=zh">打开阅读器 →</a></div></div>
+<h1>纸间设计手册</h1><p class="sub">切换纸色，试读两种字体。这里的调整只影响本页。</p>
+<h2><em>01</em>纸色与墨色</h2><div class="tabs" id="themes"></div><div id="colors" class="grouped"></div>
+<h2><em>02</em>正文排印</h2>
+<div class="sheet"><div class="sample"><small>四月六日　 /　 A rainy afternoon</small>
+<div id="specimen"><h3>雨停以前</h3><p>书店的窗沿积了一排水珠。最左边那颗先掉下来，在玻璃上留了一道弯弯曲曲的线。</p><p>On the windowsill, a single drop began to move. I turned the page.</p></div></div>
+<div class="panel"><div id="styles" class="grouped"></div><div id="ranges"></div></div></div>
+<h2><em>03</em>组件与交互</h2><div class="rules" id="rules"></div>
+<script>
+const {themes,fonts,contract}=/*SYSTEM_DATA*/
+const get=id=>document.getElementById(id)
+const sample=get('specimen').style
+function choices(id,names,onChange){
+ const target=get(id)
+ names.forEach((name,i)=>{
+  const b=document.createElement('button')
+  b.textContent=name
+  b.onclick=()=>{
+   for(const item of target.children)item.setAttribute('aria-pressed',String(item===b))
+   onChange(i)
+  }
+  target.append(b)
+ })
+ target.firstChild.click()
+}
+const keys=['paper','side','ink','mute','gold','white']
+choices('themes',themes.map(t=>t[0]),i=>{
+ keys.forEach((k,j)=>document.body.style.setProperty('--'+k,themes[i][j+1]))
+ get('colors').innerHTML=keys.map((k,j)=>'<span><i style="background:var(--'+k+')"></i>'+['纸面','侧栏','正文','次要','强调','浮层'][j]+' '+getComputedStyle(document.body).getPropertyValue('--'+k).trim()+'</span>').join('')
+})
+themes.forEach((t,i)=>{
+ const b=get('themes').children[i]
+ b.style.background=t[1];b.style.color=t[3]
+ b.innerHTML+='<span><i style="background:'+t[3]+'"></i><i style="background:'+t[5]+'"></i></span>'
+})
+choices('styles',contract.styles,i=>sample.fontFamily=fonts[i])
+for(const [key,label,prop,value,unit] of [['size','字号','fontSize',18,'px'],['weight','字重','fontWeight',400,''],['leading','行高','lineHeight',1.85,'']]){
+ const [min,max,step]=contract.fields[key]
+ const row=document.createElement('label')
+ row.innerHTML=label+'<output></output><input type="range" aria-label="'+label+'">'
+ const input=row.querySelector('input')
+ Object.assign(input,{min,max,step,value})
+ input.oninput=()=>{sample[prop]=input.value+unit;row.querySelector('output').value=input.value+unit}
+ input.oninput();get('ranges').append(row)
+}
+get('rules').innerHTML=[['圆角',Object.values(contract.radii).join(' / ')+' px，从键帽到弹窗。'],['触控',contract.hitPx.join(' / ')+' px，粗指针使用较大的点击区域。'],['动效',contract.motionMs.join(' / ')+' ms。尊重系统减少动态效果偏好。']].map(([title,detail])=>'<div><b>'+title+'</b>'+detail+'</div>').join('')
+</script></body></html>

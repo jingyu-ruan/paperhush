@@ -3,6 +3,8 @@ from pathlib import Path
 from shutil import copyfile
 import sys
 import json
+import re
+from audit import audit, guard
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = """
@@ -17,6 +19,7 @@ wheat-a2.svg wheat-b1.svg wheat-b2.svg licenses.txt font-license.txt example.jso
 
 
 def build(target):
+    audit()
     source = ROOT / "dist"
     target.mkdir(parents=True, exist_ok=False)
     for name in ASSETS:
@@ -28,7 +31,20 @@ def build(target):
     if not json.loads(sample.read_text(encoding="utf-8")):
         raise ValueError("Empty demo")
     copyfile(sample, target / "articles.json")
+    html=(target/'index.html').read_text('utf8')
+    guard(not re.search(r'data-(editable|content-repo|[a-z]+-sync)\b',html),'private feature enabled')
+    app=(target/'app.js').read_text('utf8')
+    themes=json.loads(re.sub(r"ui\('([^']+)','[^']+'\)",r"'\1'",app.split('const themes=',1)[1].split('const fonts=',1)[0]).replace("'",'"'))
+    fonts=json.loads(app.split('const fonts=',1)[1].splitlines()[0].replace("'",'"'))
+    contract=json.loads((ROOT/'docs/reader.json').read_text('utf8'))['contract']
+    data=json.dumps(dict(themes=themes,fonts=fonts,contract=contract),ensure_ascii=False)
+    page=(ROOT/'docs/system.html').read_text('utf8').replace('/*SYSTEM_DATA*/',data)
+    (target/'design').mkdir()
+    (target/'design/index.html').write_text(page,encoding='utf8')
     (target / ".nojekyll").touch()
+    expected=set(ASSETS)|{'articles.json','.nojekyll','design/index.html'}
+    guard({p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}==expected,'extra files')
+    guard((target/'articles.json').read_bytes()==(source/'example.json').read_bytes(),'sample mismatch')
 
 
 if __name__ == "__main__":

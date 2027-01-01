@@ -1,0 +1,23 @@
+{
+  "dist/SansBold.woff2": "eee56244c9bc137c9a445b2dcb27deeb8364c7ee35ed502b3850e11b2935cf51",
+  "dist/SansExtended.woff2": "5c6c86f46c6ce74b168f9d59ab0de7c757018dd49a53b41c6fd6036a91e6b197",
+  "dist/SansRegular.woff2": "07f9bf10e61216d8e8c2610255195783b0bec465c4453fb27eab287e861f8cb9",
+  "dist/SerifBold.woff2": "d189e7fe74b44cc04fabf4aeb998528abe78f1fdcaad606ad0dfd18cb24d8c12",
+  "dist/SerifExtended.woff2": "34350177004adb1b83bf86664cef9d461c022480dabb85857ca93373d0ae783b",
+  "dist/SerifRegular.woff2": "04cd1a8fbcf59f2b61c81776d050ede9dd2f54a0179bf2ded03329bc53450ae1",
+  "dist/example.json": "7fdb7cf27c79597a7d164e240caeb7a5d8370ae4409b6ef4c14f011a9c81f2b8",
+  "dist/extraSans.woff2": "8bab5483211e4d18ee7d55d42c5c60c2c5081efacb58b165f776470d82f570a8",
+  "dist/extraSerif.woff2": "b5cd75ebca0e8bc41944911a0d69cc42c7a7bf92ff1cd8c3f554293921ee5b8f",
+  "dist/geist.woff2": "684ad5b531f81d43c1e8c7038262d5db7cdc1f68006e04d6c7769efa8d33c8cc",
+  "dist/inter.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+  "dist/lora.woff2": "ddb8c66035104e233fc024669183aad3738b6daa16deee2ebb1241bd0f98ace1",
+  "dist/notosanssc.woff2": "fa1eff7b72c5918045320e1a3821bba068c915d782c020e4f07bf17206356feb",
+  "dist/notoserifsc.woff2": "ae85e8045863df9478de121b4c5897900e90b5e1fab33b7904c321dfc52c93c8",
+  "docs/brand/cover.png": "d89b546dc5b27e7e54505d99c51027ee3bd21debccb406518a078d31ff147734",
+  "docs/brand/social.jpg": "a89599ae1dfd296cf02113ce038d3f2c77006d8cf7d58f70099f902a1908751e",
+  "docs/gallery/desktop.png": "288bd3409293f6be6b2beb8ec8481a538211b0b5a36eb62e36759f8a19d9425f",
+  "docs/gallery/mobile.png": "e4200180bdd887fa35971b7cbaa684710fbe4c5ac2bbca9baf435dd85fb6c191",
+  "docs/gallery/product.png": "f9e1c6a2be6d44c653e362498f7b4ecde4c2677e77e2d850e9aefb9dce58c12f",
+  "docs/gallery/search.gif": "6d09576061b27c8793225817ff0e9aa75f04fba881aeb8a3100508395c959930",
+  "docs/gallery/settings.png": "e266564dc06658057fe7d4014cbc8790107ea7261e82619759d1f5615e6bcf26"
+}

@@ -51,3 +51,5 @@ Open [your library](http://127.0.0.1:8000/?lang=en). Run the importer again when
 The reader runs as static HTML, CSS and JavaScript. Fonts and Markdown rendering ship with it. No runtime build, database or CDN is required. The sample is read-only. [Editing](docs/guide.zh-CN.md#原文和正文编辑) requires an authenticated backend.
 
 [Contributing](CONTRIBUTING.md) · [Design](docs/design.md) · [Brand assets](docs/brand/) · [Third-party notices](dist/licenses.txt) · [Font licenses](dist/font-license.txt)
+
+[Design handbook](https://jingyu-ruan.github.io/paperhush/design/) · [Self-hosting](docs/self-hosting.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md)

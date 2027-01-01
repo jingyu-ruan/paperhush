@@ -51,3 +51,5 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 阅读器使用原生 HTML、CSS 和 JavaScript。字体和 Markdown 渲染器随项目提供，运行时无需构建、数据库或 CDN。示例默认只读，[正文编辑](docs/guide.zh-CN.md#原文和正文编辑)需要带身份验证的服务端。
 
 [参与开发](CONTRIBUTING.md) · [设计规范](docs/design.md) · [品牌素材](docs/brand/) · [第三方声明](dist/licenses.txt) · [字体许可](dist/font-license.txt)
+
+[交互设计手册](https://jingyu-ruan.github.io/paperhush/design/) · [自托管](docs/self-hosting.md) · [更新记录](CHANGELOG.md) · [路线图](ROADMAP.md) · [安全反馈](SECURITY.md)

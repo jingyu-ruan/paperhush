@@ -8,8 +8,7 @@
     "context": "node scripts/context.cjs",
     "preview": "python3 scripts/preview.py",
     "check:ui": "node scripts/check-ui.cjs",
-    "visual": "node scripts/visual.cjs",
-    "visual:update": "node scripts/visual.cjs --update"
+    "visual": "node scripts/visual.cjs"
   },
   "devDependencies": {
     "jsdom": "28.1.0",
