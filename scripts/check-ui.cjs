@@ -70,6 +70,11 @@ async function check(browser, scale, mac=false) {
   })
   const page = await ctx.newPage()
   page.setDefaultTimeout(5000)
+  const shards = []
+  page.on('request',r=>{
+    const name=r.url().split('/').pop()
+    if (/^han(Sans|Serif)-/.test(name)) shards.push(name)
+  })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(origin+'#/diary/2025-04-06')
@@ -121,6 +126,18 @@ async function check(browser, scale, mac=false) {
   const rendered=await cdp.send('CSS.getPlatformFontsForNode',{nodeId})
   assert.ok(rendered.fonts.some(f=>f.isCustomFont && f.familyName.startsWith(scale>1?'Noto Serif SC':'Noto Sans SC')),
     'Reader glyph fallback: '+JSON.stringify(rendered.fonts))
+  assert.deepEqual(shards,[],'Common text and existing supplemental characters should not fetch shards')
+  for(const [i,ch] of ['㐀','𠂇'].entries()){
+    await page.locator('#readerGlyph').evaluate(async(n,text)=>{
+      n.textContent=text
+      n.getBoundingClientRect()
+      await document.fonts.ready
+    },ch)
+    const glyphs=await cdp.send('CSS.getPlatformFontsForNode',{nodeId})
+    assert.ok(glyphs.fonts.length && glyphs.fonts.every(f=>f.isCustomFont),JSON.stringify(glyphs))
+    assert.equal(shards.length,i+1)
+    assert.ok(shards[i].startsWith(scale>1?'hanSerif-':'hanSans-'))
+  }
   await page.locator('#readerGlyph').evaluate(n=>n.remove())
   await fonts('#uiProbe')
   await page.locator('#uiProbe').evaluate(n => n.remove())

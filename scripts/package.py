@@ -24,7 +24,12 @@ def build(target):
     audit()
     source = ROOT / "dist"
     target.mkdir(parents=True, exist_ok=False)
-    for name in ASSETS:
+    reviewed = json.loads((ROOT/'scripts/public-assets.json').read_text('utf8'))
+    shards = sorted(Path(p).name for p in reviewed if re.fullmatch(r'dist/han(?:Sans|Serif)-[0-9]{2}\.woff2', p))
+    referenced = re.findall(r'url\((han(?:Sans|Serif)-[0-9]{2}\.woff2)\)', (source/'style.css').read_text('utf8'))
+    guard(shards and sorted(referenced) == shards, 'font shard manifest mismatch')
+    assets = ASSETS + shards
+    for name in assets:
         item = source / name
         if item.is_symlink() or not item.is_file():
             raise ValueError(name)
@@ -50,14 +55,14 @@ def build(target):
     ).strip()
     files = {
         name: hashlib.sha256((target / name).read_bytes()).hexdigest()
-        for name in sorted(ASSETS)
+        for name in sorted(assets)
         if name == "index.html" or name.endswith((".js", ".css", ".svg", ".woff2"))
     }
     manifest = dict(schema=1, revision=revision, files=files)
     (target / "reader-release.json").write_text(
         json.dumps(manifest, sort_keys=True) + "\n", encoding="utf8"
     )
-    expected={"reader-release.json"}|set(ASSETS)|{'articles.json','.nojekyll','design/index.html'}
+    expected={"reader-release.json"}|set(assets)|{'articles.json','.nojekyll','design/index.html'}
     guard({p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}==expected,'extra files')
     guard((target/'articles.json').read_bytes()==(source/'example.json').read_bytes(),'sample mismatch')
 

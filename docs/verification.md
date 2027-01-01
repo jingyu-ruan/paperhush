@@ -116,3 +116,16 @@ npm run visual
 ### 前端版本清单
 
 运行 `python3 scripts/package.py _site` 后，核对 `reader-release.json` 的 revision 与检出的完整提交号一致。schema 1 只列出入口 HTML、脚本、样式、SVG 和字体的 SHA-256，不包含文章、示例库或设计手册。消费者应核对实际部署状态与提交内容。清单本身不证明发布身份。更改现有后端 API 协议时须同步升级适配端和清单版本。
+
+### 按需加载的汉字分片
+
+`npm run check:ui` 检查现有样例和补字不加载分片，扩展 A 区和增补平面的测试字符各加载一片，两个阅读风格都由内置字体绘制。使用干净缓存复测。离线且未缓存的字形、源字体未收录的字符仍可能使用系统字体。
+
+分片源为 Google Fonts 仓库的 `ofl/notosanssc/NotoSansSC[wght].ttf` 和 `ofl/notoserifsc/NotoSerifSC[wght].ttf`。脚本校验输入 SHA-256。仅在更新字库时需要 Python、FontTools 4.61.1 和 Brotli 1.2.0。在空目录中生成两套分片，再安装到 dist 并更新审核清单。审核字体许可证、变更文件及哈希后再提交。
+
+```sh
+mkdir -p /tmp/han-output
+python3 scripts/font-shards.py Sans /path/to/Sans.ttf /tmp/han-output
+python3 scripts/font-shards.py Serif /path/to/Serif.ttf /tmp/han-output
+python3 scripts/font-shards.py install /tmp/han-output
+```
