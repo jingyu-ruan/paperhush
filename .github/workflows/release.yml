@@ -1,0 +1,29 @@
+name: Attach sample reader
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Package the public samples from the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          python3 scripts/package.py _site
+          cmp _site/articles.json dist/example.json
+          (cd _site && zip -qr "../paperhush-$TAG.zip" .)
+          unzip -t "paperhush-$TAG.zip"
+      - name: Attach static reader
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "paperhush-$TAG.zip"
