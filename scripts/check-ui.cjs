@@ -126,6 +126,26 @@ async function check(browser, scale, mac=false) {
   const rendered=await cdp.send('CSS.getPlatformFontsForNode',{nodeId})
   assert.ok(rendered.fonts.some(f=>f.isCustomFont && f.familyName.startsWith(scale>1?'Noto Serif SC':'Noto Sans SC')),
     'Reader glyph fallback: '+JSON.stringify(rendered.fonts))
+  // Both halves of the GB set must interpolate intermediate weights.
+  const ink=await page.locator('#readerGlyph').evaluate(async el=>{
+    const family=getComputedStyle(el).fontFamily
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=100
+    const context=canvas.getContext('2d',{willReadFrequently:true})
+    return Promise.all(['丐','禅','玥'].map(async ch=>{
+      const samples=[]
+      for(const weight of [400,450,500]){
+        const spec=weight+' 72px '+family
+        await document.fonts.load(spec,ch)
+        context.font=spec
+        context.clearRect(0,0,100,100)
+        context.fillText(ch,8,78)
+        samples.push(context.getImageData(0,0,100,100).data.reduce((a,b)=>a+b,0))
+      }
+      return samples
+    }))
+  })
+  for(const [a,b,c] of ink)assert.ok(a<b && b<c,'Body font failed to interpolate '+[a,b,c])
   assert.deepEqual(shards,[],'Common text and existing supplemental characters should not fetch shards')
   for(const [i,ch] of ['㐀','𠂇'].entries()){
     await page.locator('#readerGlyph').evaluate(async(n,text)=>{

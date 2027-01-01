@@ -38,7 +38,8 @@ def ranges(points):
 def build(style, src, out):
     if sha(src) != SOURCES[style]:
         raise ValueError('Unexpected upstream font')
-    names = ['noto'+style.lower()+'sc', style+'Extended', style+'Regular', 'extra'+style]
+    names = ['noto'+style.lower()+'sc', style+'Extended', 'gb'+style+'-0', 'gb'+style+'-1',
+             next(DIST.glob('extra'+style+'-*.woff2')).stem]
     covered = set()
     for name in names:
         covered.update(TTFont(DIST/(name+'.woff2')).getBestCmap())
