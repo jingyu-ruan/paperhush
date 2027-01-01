@@ -3,7 +3,7 @@ const paperNotes=(()=>{
  const pen=document.createElement('button'),editor=document.createElement('section'),status=document.createElement('div')
  function glyph(path){return '<svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="'+path+'"/></svg>'}
  pen.id='notePen';pen.title=ui('添加脚注','Add footnote');pen.setAttribute('aria-label',pen.title);pen.hidden=true
- pen.innerHTML=glyph('M12 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-6 M18 3a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z')
+ pen.innerHTML=glyph('M6 3.5h12a3.5 3.5 0 0 1 3.5 3.5v7a3.5 3.5 0 0 1-3.5 3.5h-8L4 21v-4.1A3.5 3.5 0 0 1 2.5 14V7A3.5 3.5 0 0 1 6 3.5Z M7.5 8.5h9 M7.5 12.5h5.5')
  editor.id='noteEditor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-label',ui('添加脚注','Add footnote'))
  editor.innerHTML='<textarea aria-label="'+ui('脚注内容','Footnote text')+'" placeholder="'+ui('此刻的想法……','Add a thought…')+'" maxlength="2000" rows="3"></textarea><div><small></small><button title="'+ui('取消 (Esc)','Cancel (Esc)')+'" aria-label="'+ui('取消','Cancel')+'">'+glyph('M6 6l12 12M18 6 6 18')+'</button><button title="'+ui('保存 (Enter)','Save (Enter)')+'" aria-label="'+ui('保存脚注','Save footnote')+'">'+glyph('m5 12 4 4L19 6')+'</button></div>'
  status.id='noteStatus';status.hidden=true;status.setAttribute('role','status')
