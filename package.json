@@ -7,11 +7,14 @@
     "test": "npm run check",
     "context": "node scripts/context.cjs",
     "preview": "python3 scripts/preview.py",
-    "check:ui": "node scripts/check-ui.cjs"
+    "check:ui": "node scripts/check-ui.cjs",
+    "visual": "node scripts/visual.cjs",
+    "visual:update": "node scripts/visual.cjs --update"
   },
   "devDependencies": {
     "jsdom": "28.1.0",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0"
   },
   "engines": {
     "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
