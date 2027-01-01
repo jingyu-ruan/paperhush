@@ -22,6 +22,41 @@ def fixture(route):
     return route.fulfill(path=path)
 
 
+def check_local_notes(browser, errors):
+    for motion in ("reduce", "no-preference"):
+        ctx = browser.new_context(reduced_motion=motion)
+        ctx.route("**/*", fixture)
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("request", lambda req: errors.append(req.url) if "/api/" in req.url else None)
+        page.set_default_timeout(8000)
+        page.goto(ORIGIN + "#/diary/2025-04-06")
+        page.wait_for_selector(".prose p")
+        page.evaluate("""() => {
+          const text=document.querySelector('.prose p').firstChild
+          const range=new Range()
+          range.setStart(text,0)
+          range.setEnd(text,2)
+          getSelection().removeAllRanges()
+          getSelection().addRange(range)
+        }""")
+        page.locator("#notePen").click()
+        editor = page.locator("#noteEditor textarea")
+        editor.fill("本机脚注测试")
+        editor.press("Enter")
+        page.locator(".notes li").first.wait_for()
+        assert page.locator(".notes li").first.inner_text().find("本机脚注测试") >= 0
+        page.reload()
+        page.wait_for_selector("sup [data-sync=local]")
+        assert page.locator(".prose sup a").all_text_contents() == ["[1]", "[2]"]
+        assert page.locator(".notes li").first.inner_text().find("本机脚注测试") >= 0
+        page.keyboard.press("Shift+r")
+        page.wait_for_selector("#fragment[open]")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#fragment", state="hidden")
+        ctx.close()
+
+
 def check_reading_controls(browser, errors):
     # Keep keyboard and decoration tests independent of the two-tab fixtures.
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
@@ -86,15 +121,16 @@ def check_reading_controls(browser, errors):
     assert len(ends) == 4 and max(ends) - min(ends) < 1
     press("Escape")
     press("c")
-    assert page.evaluate("document.activeElement.dataset.period") == "month"
-    for key in ("ArrowUp", "ArrowLeft", "ArrowDown", "ArrowLeft", "ArrowLeft", "ArrowDown"):
-        press(key)
-    assert page.evaluate("month") == "2024-02"
-    press("ArrowLeft")
-    assert page.evaluate("document.activeElement.dataset.date") == "2024-01-31"
-    for key in ("ArrowRight", "ArrowUp", "ArrowRight", "ArrowRight", "ArrowUp", "ArrowRight",
-                "ArrowDown", "ArrowDown"):
-        press(key)
+    assert page.evaluate("document.activeElement.dataset.date") == "2025-04-06"
+    press("ArrowRight")
+    assert page.evaluate("document.activeElement.dataset.date") == "2025-04-06"
+    press("ArrowUp")
+    assert page.evaluate("document.activeElement.dataset.act") == "month:2025-05"
+    press("ArrowDown")
+    assert page.evaluate("document.activeElement.dataset.date") == "2025-04-06"
+    press("ArrowDown")
+    assert page.evaluate("document.activeElement.dataset.date") == "2025-04-13"
+    press("ArrowUp")
     assert page.evaluate("document.activeElement.dataset.date") == "2025-04-06"
     press("Enter")
     press("ArrowDown")
@@ -367,6 +403,7 @@ with sync_playwright() as pw:
         a.set_viewport_size({"width": width, "height": 800})
         a.wait_for_function("w => drawer === (w < 936)", arg=width)
         assert a.locator("article").bounding_box()["width"] >= 540
+    check_local_notes(browser, errors)
     check_reading_controls(browser, errors)
     assert not errors, errors
     browser.close()

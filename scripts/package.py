@@ -6,6 +6,8 @@ import json
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = """
+annotations.js annotations.css state.js
+SansExtended.woff2 SerifExtended.woff2 SansRegular.woff2 SansBold.woff2 SerifRegular.woff2 SerifBold.woff2
 index.html app.js breath.js controls.js editor.js fragment.js icons.js language.js
 markdown-it.min.js navigation.js reading.js typography.js editor.css fragment.css
 sand.css style.css extraSans.woff2 extraSerif.woff2 geist.woff2 inter.woff2

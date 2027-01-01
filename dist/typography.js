@@ -3,10 +3,10 @@ function suggestedLeading(count,font){
  const base=count<=22?1.72:count<=28?1.76:count<=34?1.8:count<=40?1.85:1.9
  return +(base+[0,.02][font]).toFixed(2)
 }
-function columnLeading(el){
- const style=getComputedStyle(el)
+function columnLeading(column){
+ const style=getComputedStyle(column)
  const pitch=parseFloat(style.fontSize)+(parseFloat(style.letterSpacing)||0)
- return suggestedLeading(Math.round(el.clientWidth/pitch),prefs.font)
+ return suggestedLeading(Math.round(column.clientWidth/pitch),prefs.font)
 }
 function fitLines(){
  const article=$('article')
@@ -21,7 +21,7 @@ function setType(){
  const tracking=prefs.font===1 ? .008 : 0
  s.setProperty('--size',prefs.size/16+'rem')
  s.setProperty('--tracking',tracking+'em')
- s.setProperty('--measure',prefs.measure+(CSS.supports('width','1ic')?'ic':'em'))
+ s.setProperty('--measure',prefs.measure+'px')
  s.setProperty('--leading',prefs.leading)
  fitLines()
 }

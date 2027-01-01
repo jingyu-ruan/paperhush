@@ -103,12 +103,38 @@
   selected=go?trail[pos]:null
   history.back()
  }
- window.addEventListener('popstate',()=>{
-  if(sheet.open){
-   sheet.close()
-   closing=false
-   if(selected){const item=selected;selected=null;locate(item)}
-  }else if(history.state?.fragment&&trail.length)present()
+ let leaving
+ window.addEventListener('popstate',async()=>{
+  if(history.state?.fragment){
+   if(leaving){
+    leaving.forEach(animation=>animation.cancel())
+    leaving=null;closing=false;selected=null
+   }
+   if(!sheet.open&&trail.length)present()
+   return
+  }
+  if(!sheet.open||leaving)return
+  closing=true
+  if(!reduced.matches&&sheet.animate){
+   // Reverse from the current frame, even during the delayed entrance.
+   const content=sheet.firstChild
+   const paperOpacity=getComputedStyle(sheet).opacity
+   const {opacity,filter}=getComputedStyle(content)
+   for(const animation of sheet.getAnimations({subtree:true}))animation.cancel()
+   const effects=leaving=[
+    content.animate([{opacity,filter},{opacity:0,filter:'blur(3px)'}],
+     {duration:120,easing:'ease-in',fill:'forwards'}),
+    sheet.animate([{opacity:paperOpacity},{opacity:0}],
+     {duration:180,easing:'ease-in-out',fill:'forwards'})
+   ]
+   await Promise.allSettled(effects.map(animation=>animation.finished))
+   if(leaving!==effects)return
+   effects.forEach(animation=>animation.cancel())
+   leaving=null
+  }
+  sheet.close()
+  closing=false
+  if(selected){const item=selected;selected=null;locate(item)}
  })
  if(history.state?.fragment)history.replaceState(null,'')
  function locate({d,index,text,offset}){

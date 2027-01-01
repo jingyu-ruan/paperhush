@@ -15,9 +15,9 @@ const themes=[
  [ui('青瓷','Celadon'),'var(--sand-1)','var(--sand-3)','var(--sand-12)','var(--sand-11)','#516783','#fff'],
  [ui('竹简','Bamboo'),'#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
  [ui('描金','Gilt'),'#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
-const fonts=['InterReader,ReaderSans,ExtraSans,var(--ui)','LoraReader,ReaderSerif,ExtraSerif,var(--song)']
-const sizeLimits=[12,26]
-const initialPrefs={theme:0,size:18,font:0,bg:0,autoLeading:true,leading:1.85,measure:39,weight:400}
+const fonts=['InterReader,ReaderSans,ExtendedSans,GBSans,ExtraSans,var(--ui)','LoraReader,ReaderSerif,ExtendedSerif,GBSerif,ExtraSerif,var(--song)']
+const sizeLimits=[16,32], measureLimits=[336,1200]
+const initialPrefs={theme:0,size:18,font:0,bg:0,autoLeading:true,leading:1.85,measure:702,weight:400}
 // Keep storage failures local to the affected key. Browsing still works without storage.
 const volatileState=new Map()
 function stored(key){
@@ -41,9 +41,12 @@ function loadPrefs(){
  for(const key of Object.keys(next)){
   if(typeof source[key]===typeof next[key])next[key]=source[key]
  }
+ // Convert legacy character widths before clamping the font size.
+ if(Number.isFinite(source.measure)&&source.measureUnit!=='px')next.measure=Math.round(source.measure*next.size)
+ next.measureUnit='px'
  if(source.autoLeading===undefined&&Number.isFinite(source.leading)&&source.leading!==1.95)next.autoLeading=false
  if(next.font===2){next.font=1;next.weight=Number.isFinite(source.kaiWeight)?source.kaiWeight:400}
- for(const [key,min,max] of [['size',...sizeLimits],['weight',300,600],['leading',1.5,2.3],['measure',28,46]]){
+ for(const [key,min,max] of [['size',...sizeLimits],['weight',300,600],['leading',1.5,2.3],['measure',...measureLimits]]){
   const value=Math.max(min,Math.min(max,next[key]))
   next[key]=key==='leading'?+value.toFixed(2):Math.round(value)
  }
@@ -135,7 +138,7 @@ function preparePictures(root,d){
    if(saved[d.path]&&main.scrollTop===0&&!q.value.trim()&&cur?.path===d.path&&main.scrollHeight>main.clientHeight)restore(saved[d.path])
   }
   img.onerror=fail
-  if(path)img.src='private/media/'+path.split('/').map(encodeURIComponent).join('/')
+  if(path)img.src=hostedIndex?'/api/image?path='+encodeURIComponent(path):'private/media/'+path.split('/').map(encodeURIComponent).join('/')
   else fail()
  }
 }
@@ -174,7 +177,7 @@ function apply(changed){
  s.setProperty('--weight',prefs.weight)
  setType()
  document.body.classList.toggle('serif',prefs.font===1)
- if(changed||stored('paperPrefs')===null||loadJSON('paperPrefs')?.font===2)store('paperPrefs',JSON.stringify(prefs))
+ if(changed||loadJSON('paperPrefs')?.measureUnit!=='px'||loadJSON('paperPrefs')?.font===2)store('paperPrefs',JSON.stringify(prefs))
 }
 function parse(x,i){
  let diary=x.path.startsWith('entries/'),date=diary?x.path.split('/').pop().slice(0,10):x.md.match(/\b20\d\d-\d\d-\d\d\b/)?.[0]||''
@@ -334,6 +337,7 @@ function read(d,keep=false,source){
  const fromDrawer=drawer&&document.body.classList.contains('show')
  const turn=source?.closest('footer'), direct=source?.closest('#list')&&!q.value
  const dir=turn?(source.classList.contains('prev')?-1:1):0
+ if(!keep&&cur?.path!==d.path)rememberRead(d.path)
  cur=d;if(!keep)tab=d.tab
  recent=[d.path,...paths('paperRecent').filter(p=>p!==d.path)].slice(0,100)
  store('paperRecent',JSON.stringify(recent))
@@ -346,7 +350,7 @@ function read(d,keep=false,source){
  $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,'0'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
  $('.meta > span:last-child').textContent=visibleCount($('.prose'))+ui(' 字',' words')
  preparePictures($('.prose'),d)
- composeArticle(d.tab,!!term)
+ composeArticle(d.tab,!!term);paperNotes.attach(d)
  if(term){
   findInArticle(term)
   if(!keep)main.focus({preventScroll:true})
@@ -374,11 +378,39 @@ function bindLinks(root,d){
   resolveLink(a,d,href)
  })
 }
+function readTimes(){
+ try{
+  const times=loadJSON('paperReadTimes')
+  if(times&&typeof times==='object'&&!Array.isArray(times))return Object.fromEntries(Object.entries(times).filter(([,stamp])=>Number.isSafeInteger(stamp)&&stamp>0))
+ }catch{}
+ return {}
+}
+function rememberRead(path){
+ const times=readTimes()
+ times[path]=Date.now()
+ readingSync.queue('read',path,true,times[path])
+ store('paperReadTimes',JSON.stringify(times))
+}
+function rereadWeight(path,times,now){
+ // Older installations only know the order of the last 100 articles.
+ if(!Number.isFinite(times[path]))return recent.slice(0,3).includes(path) ? .25:2
+ const age=Math.max(0,(now-times[path])/86400000)
+ return age<7 ? .25+age/14:1+Math.min(2,(age-7)/42)
+}
 function random(){
- if(!pool.length)pool=docs.filter(d=>d.tab===tab&&d!==cur&&!recent.slice(0,3).includes(d.path))
- if(!pool.length)pool=docs.filter(d=>d.tab===tab&&d!==cur)
- if(pool.length)read(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
- else if(!cur)read(docs[0])
+ const eligible=d=>d.tab===tab&&d.path!==cur?.path
+ pool=pool.filter(eligible)
+ if(!pool.length)pool=docs.filter(eligible)
+ if(!pool.length){
+  if(!cur)read(docs[0])
+  return
+ }
+ const times=readTimes(),now=Date.now()
+ const weights=pool.map(d=>rereadWeight(d.path,times,now))
+ let ticket=Math.random()*weights.reduce((a,b)=>a+b,0)
+ let index=0
+ while(index<weights.length-1&&ticket>=weights[index])ticket-=weights[index++]
+ read(pool.splice(index,1)[0])
 }
 // A fading snapshot never receives focus, pointer events or live updates.
 let outgoing
@@ -695,6 +727,7 @@ function refreshStars(){
 }
 function changeStar(path){
  const add=!stars.includes(path),stamp=Date.now()
+ readingSync.queue('star',path,add,stamp)
  store(starPrefix+path,add?String(stamp):'0')
  refreshStars()
 }
@@ -779,7 +812,8 @@ $('#search').onclick=e=>{
 q.oninput=()=>{clearMatches();sidebar()}
 box.onclick=e=>{if(e.target===box){let r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissPanel()}}
 document.onclick=e=>{let b=e.target.closest('[data-act]');if(b&&(cur||b.dataset.act==='retry'))action(b.dataset.act,b);if(e.target===$('#shade'))toggle(false)}
-let syncing=false,nextId=0
+const hostedIndex=document.documentElement.hasAttribute('data-index-sync')
+let syncing=false,nextId=0,mediaRevision='',syncWarning=false
 function updateIndex(next){
  const byPath=new Map(docs.map(d=>[d.path,d]))
  for(const d of next)d.i=byPath.get(d.path)?.i??nextId++
@@ -787,7 +821,7 @@ function updateIndex(next){
  if(!cur){const target=routedDoc();if(target)read(target);else random();return}
  const current=docs.find(x=>x.path===cur.path)
  if(!current){read(docs[0]);return}
- if(cur.body!==current.body||cur.title!==current.title||cur.date!==current.date){
+ if($('.prose .photo-error')||cur.body!==current.body||cur.title!==current.title||cur.date!==current.date){
   const anchor=position(),hit=cursor,wasFinding=matches.length>0
   read(current,true)
   if(!wasFinding)clearMatches()
@@ -809,22 +843,46 @@ function updateIndex(next){
  }
 }
 async function sync(){
- if(syncing||paperEdit.active)return
+ if(syncing||paperEdit.active||paperNotes.writing)return
  const generation=paperEdit.generation
  syncing=true
  try{
- let r=await fetch('articles.json',{cache:'no-store'})
- if(r.status===404&&!cur)r=await fetch('example.json')
+ async function load(url){
+ let r=await fetch(url,{cache:'no-store'})
+ if(r.status===404&&!cur&&!hostedIndex)r=await fetch('example.json')
  if(!r.ok)throw Error('Index request failed: '+r.status)
  let s=await r.text()
- if(generation!==paperEdit.generation||paperEdit.active||s===raw)return
- let next=JSON.parse(s).sort((a,b)=>a.path.startsWith('entries/')&&b.path.startsWith('entries/')?b.path.localeCompare(a.path):a.path.localeCompare(b.path)).map(parse)
+ if(generation!==paperEdit.generation||paperEdit.active||paperNotes.writing)return
+ const state=r.headers?.get('X-Paper-Sync')
+ if(state==='current')syncWarning=false
+ if(!syncWarning&&['stale','disconnected'].includes(state)){
+  syncWarning=true
+  paperNotes.say(state==='stale'?ui('GitHub 同步失败，暂时显示缓存','Sync failed. Showing cached entries.'):ui('GitHub 未连接，暂时显示缓存','GitHub disconnected. Showing cached entries.'))
+ }
+ const revision=r.headers?.get('X-Paper-Revision')||''
+ const changedMedia=mediaRevision!==revision
+ if(s===raw&&!$('.prose .photo-error')){
+  if(changedMedia&&cur&&$('.prose .photo-open')){
+   const anchor=position()
+   read(cur,true)
+   if(anchor)restore(anchor)
+  }
+  mediaRevision=revision
+  return
+ }
+ let next=JSON.parse(s).map(paperNotes.restore).sort((a,b)=>a.path.startsWith('entries/')&&b.path.startsWith('entries/')?b.path.localeCompare(a.path):a.path.localeCompare(b.path)).map(parse)
  if(!next.length)throw Error()
- updateIndex(next);raw=s
+ updateIndex(next);raw=s;mediaRevision=revision
+ }
+ if(hostedIndex&&!cur)try{await load('articles.json?cached')}catch{}
+ await load('articles.json')
  }catch{console.error(ui('文章索引载入失败','Could not load the library'));if(!cur)$('article').innerHTML=btn('retry',ui('重新加载','Reload'))}finally{syncing=false}
 }
 preloadReader()
 apply()
 if(window.ResizeObserver)new ResizeObserver(fitLines).observe($('article'))
 else window.addEventListener('resize',fitLines)
-document.addEventListener('DOMContentLoaded',sync);setInterval(()=>{if(!document.hidden)sync()},60000);document.onvisibilitychange=()=>{if(!document.hidden)sync()}
+document.addEventListener('DOMContentLoaded',async()=>{
+ if(readingSync.enabled)await Promise.race([readingSync.exchange(),new Promise(r=>setTimeout(r,1200))])
+ sync()
+});setInterval(()=>{if(!document.hidden)sync()},60000);document.onvisibilitychange=()=>{if(!document.hidden)sync()}

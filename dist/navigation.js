@@ -131,7 +131,9 @@ function panelFocus(node){
  node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
 }
 function focusPanelStart(){
- panelFocus(box.querySelector('[data-period=month],.order.selected,.row'))
+ const grid=box.querySelector('.grid:not([inert])')
+ if(grid)panelFocus(grid.querySelector('.today')||grid.querySelector('.chosen')||grid.querySelector('[data-date]'))
+ else panelFocus(box.querySelector('.order.selected,.row'))
 }
 function moveInRows(e,container){
  const rows=[...container.querySelectorAll('button.row,button.order')]
@@ -143,6 +145,8 @@ function moveInRows(e,container){
  if(container===box&&to<=0)box.scrollTop=0
  return true
 }
+// Remember the column when moving from a date to a wider header control.
+const calendarReturn=new WeakMap()
 function calendarKeys(e){
  const node=e.target,key=e.key
  const fold=box.querySelector('.day-fold[data-open]')
@@ -151,25 +155,25 @@ function calendarKeys(e){
   toggleDay(dayList,expanded);panelFocus(expanded);return true
  }
  const rows=node.closest('.day-list,.anniversary')
- if(rows)return moveInRows(e,rows)
- const period=node.dataset.period
- const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[key]
- if(period){
-  if(key==='ArrowUp'||key==='ArrowDown'){
-   if(key==='ArrowUp')panelFocus(box.querySelector('[data-period=year]'))
-   else if(period==='year')panelFocus(box.querySelector('[data-period=month]'))
-   else{
-    const grid=box.querySelector('.grid:not([inert])')
-    panelFocus(grid.querySelector('.chosen')||grid.querySelector('button')||grid.querySelector('[data-date]'))
-   }
+ if(rows){
+  if(key==='ArrowUp'&&node===rows.querySelector('.row')){
+   panelFocus(calendarReturn.get(rows)||expanded||box.querySelector('.grid:not([inert]) [data-date]:last-child'))
    return true
   }
+  return moveInRows(e,rows)
+ }
+ const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[key]
+ const bar=node.closest('.month')
+ if(bar){
   if(!delta)return false
-  const [y,m]=month.split('-').map(Number)
-  const d=new Date(y,m-1+delta*(period==='year'?12:1),1)
-  if(d.getFullYear()>=1000&&d.getFullYear()<=9999){
-   calendarStep(monthKey(d.getFullYear(),d.getMonth()+1))
-   panelFocus(box.querySelector('[data-period="'+period+'"]'))
+  const buttons=[...bar.querySelectorAll('button')]
+  if(Math.abs(delta)===1)panelFocus(buttons[buttons.indexOf(node)+delta])
+  if(key==='ArrowDown'){
+   const grid=box.querySelector('.grid:not([inert])')
+   const column=node.dataset.period==='year'?2:node.dataset.period==='month'?4:
+    node===buttons[0]?0:6
+   const cell=grid.children[7+column]
+   panelFocus(calendarReturn.get(node)||(cell.dataset.date?cell:grid.children[14+column]))
   }
   return true
  }
@@ -182,18 +186,29 @@ function calendarKeys(e){
   return true
  }
  if(!delta)return false
- const [y,m,d]=node.dataset.date.split('-').map(Number)
- if(expanded)toggleDay(dayList,expanded)
- if(key==='ArrowUp'&&d<=7){
-  panelFocus(box.querySelector('[data-period=month]'))
-  return true
+ const grid=node.parentElement
+ // The first seven children are weekday labels. Blank cells are skipped.
+ const index=Array.prototype.indexOf.call(grid.children,node)
+ const column=index%7
+ if((delta===-1&&column===0)||(delta===1&&column===6))return true
+ let target=grid.children[index+delta]
+ if(!target?.dataset.date){
+  if(delta===-7){
+   const bar=box.querySelector('.month')
+   target=column===0?bar.firstElementChild:column===6?bar.lastElementChild:
+    bar.querySelector(column<=3?'[data-period=year]':'[data-period=month]')
+   if(!target.matches('button'))target=bar.querySelector(column===0?'[data-period=year]':'[data-period=month]')
+   calendarReturn.set(target,node)
+  }else if(delta===7){
+   const section=box.querySelector('.anniversary')
+   if(section)calendarReturn.set(section,node)
+   target=section?.querySelector('.row')
+  }else return true
  }
- const target=new Date(y,m-1,d+delta)
- if(target.getFullYear()<1000||target.getFullYear()>9999)return true
- const next=monthKey(target.getFullYear(),target.getMonth()+1)
- if(next!==month)calendarStep(next)
- const date=next+'-'+String(target.getDate()).padStart(2,'0')
- panelFocus(box.querySelector('.grid:not([inert]) [data-date="'+date+'"]'))
+ if(target){
+  if(expanded)toggleDay(dayList,expanded)
+  panelFocus(target)
+ }
  return true
 }
 box.addEventListener('keydown',e=>{

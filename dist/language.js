@@ -10,7 +10,7 @@ function englishDate(date,options){
  return isNaN(value)?date:value.toLocaleDateString('en-US',options)
 }
 function switchLanguage(){
- if(paperEdit.active)return
+ if(paperEdit.active||paperNotes.writing)return
  const url=new URL(location.href)
  const next=ui('en','zh')
  try{localStorage.setItem('paperLanguage',next)}catch{}

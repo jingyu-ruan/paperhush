@@ -58,9 +58,10 @@ function renderBody(text,blocks){
  }else html=md.render(clean,env)
  if(!hits.size)return html
  html+='<ol class="notes">'
- for(const [key,n] of hits){
+ // Map insertion order follows first citation. Keep Markdown keys for durable links.
+ for(const [key,{number,count}] of hits){
   html+='<li tabindex="-1" id="note-'+key+'">'+md.renderInline(notes.get(key))
-  for(let j=1;j<=n;j++)html+=' <a href="#ref-'+key+'-'+j+'" aria-label="'+ui('返回正文 ','Back to text ')+key+'">↩</a>'
+  for(let j=1;j<=count;j++)html+=' <a href="#ref-'+key+'-'+j+'" aria-label="'+ui('返回正文 ','Back to text ')+number+'">↩</a>'
   html+='</li>'
  }
  return html+'</ol>'
@@ -70,15 +71,15 @@ md.inline.ruler.before('link','note',(state,silent)=>{
  const m=state.src.slice(state.pos).match(/^\[\^([\w-]+)\]/)
  if(!m||!state.env.notes.has(m[1]))return false
  if(!silent){
-  const key=m[1], hits=state.env.hits, n=(hits.get(key)||0)+1
-  hits.set(key,n)
-  state.push('note','sup',0).meta={key,n}
+  state.push('note','sup',0).meta={key:m[1]}
  }
  state.pos+=m[0].length;return true
 })
-md.renderer.rules.note=(tokens,i)=>{
- const {key,n}=tokens[i].meta
- return '<sup><a id="ref-'+key+'-'+n+'" href="#note-'+key+'" aria-label="'+ui('脚注 ','Footnote ')+key+'">['+key+']</a></sup>'
+md.renderer.rules.note=(tokens,i,options,{hits})=>{
+ const {key}=tokens[i].meta
+ if(!hits.has(key))hits.set(key,{number:hits.size+1,count:0})
+ const hit=hits.get(key),number=hit.number,n=++hit.count
+ return '<sup><a id="ref-'+key+'-'+n+'" href="#note-'+key+'" data-note-number="'+number+'" aria-label="'+ui('脚注 ','Footnote ')+number+'">['+number+']</a></sup>'
 }
 function jump(node){
  if(!node)return
@@ -351,6 +352,7 @@ let saveTimer,lastTop=0,lastSavedTop=0
 let lookupOnly=false,lookupIntent
 function setLookup(active){
  lookupOnly=active;lookupIntent=null
+ readingSync.reset()
 }
 function resumeOnScroll(e){
  if(!lookupOnly||e.defaultPrevented||e.ctrlKey||e.metaKey)return
@@ -366,13 +368,18 @@ function savePos(){
  if(paperEdit.active)return
  clearTimeout(saveTimer)
  if(lookupOnly)return
+ if(!cur||!readingSync.moved())return
+ readingSync.reset()
  // Closing an idle tab must not erase another tab's newer position.
- if(!cur||main.scrollTop===lastSavedTop)return
+ if(main.scrollTop===lastSavedTop)return
  lastSavedTop=main.scrollTop
  const p=position()
  saved=loadPositions()
+ const before=saved[cur.path]
  if(p&&main.scrollHeight-main.scrollTop-main.clientHeight>12)saved[cur.path]=p
  else delete saved[cur.path]
+ if(JSON.stringify(before)===JSON.stringify(saved[cur.path]))return
+ readingSync.queue('pos',cur.path,saved[cur.path]||null)
  store('readerPositions',JSON.stringify(saved))
 }
 window.addEventListener('pagehide',savePos)

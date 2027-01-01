@@ -3,16 +3,16 @@ const nav=$('nav')
 $('#search kbd').textContent=shortcutLabel('K')
 q.setAttribute('aria-keyshortcuts',shortcutAria('K'))
 const specs={
- size:[ui('字号','Size'),...sizeLimits,1,[14,18,22,26]],
+ size:[ui('字号','Size'),...sizeLimits,1,[16,21,26,32]],
  weight:[ui('字重','Weight'),300,600,1,[300,400,500,600]],
  leading:[ui('行高','Leading'),1.5,2.3,.01,[1.5,1.75,1.95,2.3]],
- measure:[ui('行宽','Width'),28,46,1,[28,34,39,46]]
+ measure:[ui('行宽','Width'),...measureLimits,1,[420,702,960,1200]]
 }
 function field(k){
  const [label,min,max,step,points]=specs[k]
  const val=prefs[k]
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
- const track='<div class="track"><input aria-label="'+label+ui('滑块',' slider')+'" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',(k==='measure'?ui('行宽约 ','Width: about ')+n+ui(' 字',' CJK characters'):label+' '+n)).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
+ const track='<div class="track"><input aria-label="'+label+ui('滑块',' slider')+'" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',label+' '+n+(k==='measure'?ui(' 像素',' px'):'')).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
  const name=k==='leading'?btn('autoLeading',label,'automatic',ui('自动行高','Auto line height')):'<span>'+label+'</span>'
  return '<div data-field="'+k+'" class="field">'+name+track+input+'</div>'
 }
@@ -47,10 +47,9 @@ function paint(k){
  if(number!==document.activeElement)number.value=val
  cancelAnimationFrame(range.frame)
  range.value=val
- if(k==='measure'){
-  const length=ui('约 ','About ')+val+ui(' 字',' CJK characters')
-  range.setAttribute('aria-valuetext',length)
-  number.setAttribute('aria-description',ui('每行约可容纳的汉字数','Approximate Chinese characters per line'))
+ if(k==='measure'||k==='size'){
+  range.setAttribute('aria-valuetext',val+ui(' 像素',' px'))
+  number.setAttribute('aria-description',ui('单位为像素','In pixels'))
  }
  range.style.setProperty('--fill',100*(val-range.min)/(range.max-range.min)+'%')
  row.querySelectorAll('.ticks button').forEach(b=>{
@@ -148,6 +147,7 @@ function preview(link){
  clearTimeout(hideTimer);noteLink=link
  note.innerHTML=target.innerHTML
  note.querySelectorAll('[href^="#ref-"]').forEach(a=>a.remove())
+ paperNotes.preview(link,note)
  bindLinks(note,cur)
  note.hidden=false
  const r=link.getBoundingClientRect()

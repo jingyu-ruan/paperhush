@@ -11,8 +11,8 @@
     "hover": {"files":["dist/controls.js","dist/reading.js","dist/app.js"],"symbols":["hoverPanel","approachesPanel","place","dialog"],"manual":"Diagonal transit, adjacent switch, touch, Escape and reduced motion"},
     "search": {"files":["dist/reading.js","dist/navigation.js","dist/app.js"],"symbols":["searchFields","results","findInArticle"],"manual":"Dates, URL, cross-category empty state and IME"},
     "navigation": {"files":["dist/navigation.js","dist/app.js","dist/reading.js"],"symbols":["sequence","footerHTML","resolveLink","showCollection","calendarKeys","moveInRows"],"manual":"Back, recent sort, directory links, favorites"},
-    "editing": {"files":["dist/editor.js","dist/editor.css","dist/app.js","dist/reading.js","server/edit.mjs"],"symbols":["paperEdit","readingContext","editText","editArticle","renderBody"],"manual":"Conditional date, edit and cancel, draft recovery, conflict, same-origin save, preserved Markdown"},
-    "data": {"files":["scripts/collect.py","dist/example.json","dist/app.js"],"symbols":["created_at","parse","sync"],"manual":"Use temporary public fixtures only"}
+    "editing": {"files":["dist/editor.js","dist/editor.css","dist/annotations.js","dist/annotations.css","dist/app.js","dist/reading.js","server/edit.mjs"],"symbols":["paperEdit","readingContext","editText","editArticle","renderBody"],"manual":"Conditional date, edit and cancel, draft recovery, conflict, same-origin save, preserved Markdown"},
+    "data": {"files":["scripts/collect.py","dist/state.js","dist/example.json","dist/app.js"],"symbols":["created_at","parse","sync"],"manual":"Use temporary public fixtures only"}
   },
   "contract": {
     "radii":{"xs":4,"sm":8,"md":10,"lg":12,"xl":16},
@@ -21,10 +21,10 @@
     "hitPx":[32,44],
     "controlStops":32,
     "fields":{
-      "size":[12,26,1,[14,18,22,26]],
+      "size":[16,32,1,[16,21,26,32]],
       "weight":[300,600,1,[300,400,500,600]],
       "leading":[1.5,2.3,0.01,[1.5,1.75,1.95,2.3]],
-      "measure":[28,46,1,[28,34,39,46]]
+      "measure":[336,1200,1,[420,702,960,1200]]
     },
     "leadingSamples":[[20,1.72],[25,1.76],[32,1.8],[39,1.85],[44,1.9]],
     "bookOffset":0.02,

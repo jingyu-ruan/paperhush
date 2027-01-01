@@ -1,0 +1,34 @@
+.collection.anniversary{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.anniversary h2{color:var(--mute);font-size:13px;font-weight:400;margin:0 10px 4px}
+.anniversary .row{min-height:36px}
+#notePen,.notePenFade,#noteEditor{position:fixed;z-index:30;background:var(--white);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 20px #24170012,0 1px 4px #24170008;font:14px/1.6 var(--ui)}
+#notePen,.notePenFade{border-radius:var(--radius-md);width:36px;height:36px;padding:0;justify-content:center}
+#notePen:hover,#noteEditor button:hover{background:var(--tint);color:var(--gold)}
+#noteEditor{border-radius:var(--radius-xl);width:min(336px,calc(100vw - 24px));padding:8px;max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain}
+#noteEditor textarea{width:100%;display:block;resize:none;min-height:68px;font:15px/1.65 var(--ui);padding:6px 8px;color:var(--ink);background:var(--paper);border:0;border-radius:var(--radius-sm)}
+#noteEditor textarea:focus-visible{outline:none;caret-color:var(--gold);box-shadow:inset 0 0 0 1px var(--line)}
+#noteEditor div{display:flex;align-items:center;gap:4px;margin-top:8px}
+#noteEditor small{margin:0 auto 0 8px;font-size:12px}
+#noteEditor button{border-radius:var(--radius-sm);width:34px;height:34px;justify-content:center;padding:0}
+#noteEditor button:disabled{opacity:.4}
+#noteEditor button:last-child{color:var(--gold)}
+#notePen[hidden],#noteEditor[hidden],#noteStatus[hidden]{display:none}
+#noteStatus{position:fixed;left:50%;transform:translateX(-50%);bottom:max(30px,env(safe-area-inset-bottom));z-index:29;font:13px/1.6 var(--ui);border-radius:var(--radius-md);padding:8px 14px;background:var(--ink);color:var(--paper);max-width:94vw;width:max-content}
+sup a[data-sync]{position:relative}
+sup a[data-sync]::after{content:"";position:absolute;left:15%;right:15%;bottom:-2px;border-bottom:1px dotted currentColor}
+sup a[data-sync="busy"]::after{border-bottom-style:solid;opacity:.6}
+.noteState{font:12px/1.6 var(--ui);color:var(--mute);margin-left:8px}
+button.noteState,#previewNote .noteState{color:var(--gold);display:inline-flex;padding:2px 4px;margin:0 0 0 8px}
+@media(pointer:coarse){#notePen,.notePenFade,#noteEditor button{width:44px;height:44px}.anniversary .row{min-height:44px}}
+span.noteState[role=status]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0;margin:0}
+sup a[data-sync="done"]::after{border-bottom-style:solid;opacity:0;transition:opacity var(--t180)}
+::highlight(paper-selection){background-color:color-mix(in srgb,var(--gold) 20%,transparent)}
+#noteEditor textarea::placeholder{color:var(--mute);opacity:1}
+#notePen:hover{background:color-mix(in srgb,var(--ink) 6%,var(--white))}
+#noteEditor button:focus-visible,#notePen:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+.notePenFade,#noteEditor[inert]{pointer-events:none}
+@media(forced-colors:active){#noteEditor textarea:focus-visible{outline:1px solid Highlight}}
+
+.windows-ui #noteEditor textarea{font:15px/24px var(--ui)}
+.windows-ui #noteEditor textarea::placeholder{font:inherit}

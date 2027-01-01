@@ -21,6 +21,8 @@ python3 scripts/preview.py
 2. Hover over the footnote or tap it to read the note in place.
 3. Open **Aa** to switch languages, try the four themes or adjust the type. Press <kbd>F</kbd> to hide the controls.
 
+Select plain text in an entry to add a footnote. The demo saves the note and a copy of the entry in your browser, leaving the original file unchanged.
+
 On a phone, open the sidebar and hold the dice for a random line. Switching the interface language keeps the original writing intact.
 
 ## Read your own Markdown
