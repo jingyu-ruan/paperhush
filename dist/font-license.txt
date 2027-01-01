@@ -1,3 +1,5 @@
+Supplemental Noto Sans SC and Noto Serif SC variable subsets from Google Fonts.
+Copyright 2012 Google Inc. All Rights Reserved.
 Supplemental Noto Serif CJK SC subset © 2017-2024 Adobe (http://www.adobe.com/).
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 

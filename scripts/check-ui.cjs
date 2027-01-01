@@ -107,6 +107,21 @@ async function check(browser, scale, mac=false) {
     document.body.append(probe)
     if (devicePixelRatio>1) { prefs.theme=3; prefs.font=1; apply() }
   })
+  // Confirm actual body glyphs in both reading styles, independent of OS fonts.
+  await page.evaluate(() => {
+    const probe=document.createElement('span')
+    probe.id='readerGlyph'
+    probe.textContent='玥'
+    document.querySelector('.prose p').append(probe)
+    probe.getBoundingClientRect()
+    return document.fonts.ready.then(()=>true)
+  })
+  const {root}=await cdp.send('DOM.getDocument')
+  const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#readerGlyph'})
+  const rendered=await cdp.send('CSS.getPlatformFontsForNode',{nodeId})
+  assert.ok(rendered.fonts.some(f=>f.isCustomFont && f.familyName.startsWith(scale>1?'Noto Serif SC':'Noto Sans SC')),
+    'Reader glyph fallback: '+JSON.stringify(rendered.fonts))
+  await page.locator('#readerGlyph').evaluate(n=>n.remove())
   await fonts('#uiProbe')
   await page.locator('#uiProbe').evaluate(n => n.remove())
   await fonts('#list .row span')

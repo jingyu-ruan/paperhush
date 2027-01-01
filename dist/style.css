@@ -176,8 +176,8 @@ dialog::backdrop{background:transparent}
 @font-face{font-family:LoraReader;src:url(lora.woff2);font-weight:400 700;font-display:swap}
 @font-face{font-family:GeistMono;src:url(geist.woff2);font-weight:100 900;font-display:swap}
 code,pre,kbd{font-family:GeistMono,monospace}
-@font-face{font-family:ExtraSans;src:url(extraSans.woff2);font-display:swap}
-@font-face{font-family:ExtraSerif;src:url(extraSerif.woff2);font-display:swap}
+@font-face{font-family:ExtraSans;src:url(extraSans.woff2);font-weight:100 900;font-display:swap}
+@font-face{font-family:ExtraSerif;src:url(extraSerif.woff2);font-weight:200 900;font-display:swap}
 @font-face{font-family:ReaderSans;src:url(notosanssc.woff2);font-weight:100 900;font-display:swap}
 @font-face{font-family:ReaderSerif;src:url(notoserifsc.woff2);font-weight:200 900;font-display:swap}
 .prose{font-weight:var(--weight)}
