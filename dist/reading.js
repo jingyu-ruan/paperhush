@@ -60,7 +60,7 @@ function renderBody(text,blocks){
  html+='<ol class="notes">'
  for(const [key,n] of hits){
   html+='<li tabindex="-1" id="note-'+key+'">'+md.renderInline(notes.get(key))
-  for(let j=1;j<=n;j++)html+=' <a href="#ref-'+key+'-'+j+'" aria-label="返回正文 '+key+'">↩</a>'
+  for(let j=1;j<=n;j++)html+=' <a href="#ref-'+key+'-'+j+'" aria-label="'+ui('返回正文 ','Back to text ')+key+'">↩</a>'
   html+='</li>'
  }
  return html+'</ol>'
@@ -78,7 +78,7 @@ md.inline.ruler.before('link','note',(state,silent)=>{
 })
 md.renderer.rules.note=(tokens,i)=>{
  const {key,n}=tokens[i].meta
- return '<sup><a id="ref-'+key+'-'+n+'" href="#note-'+key+'" aria-label="脚注 '+key+'">['+key+']</a></sup>'
+ return '<sup><a id="ref-'+key+'-'+n+'" href="#note-'+key+'" aria-label="'+ui('脚注 ','Footnote ')+key+'">['+key+']</a></sup>'
 }
 function jump(node){
  if(!node)return
@@ -193,6 +193,7 @@ function highlight(root,words){
  return groups
 }
 function displayDate(d){
+ if(english&&d.date)return englishDate(d.date,{year:'numeric',month:'long',day:'numeric'})
  return d.date?d.date.replace(/-(\d+)-(\d+)/,(_,m,day)=>' 年 '+Number(m)+' 月 '+Number(day)+' 日'):''
 }
 const searchCache=new WeakMap()
@@ -205,17 +206,17 @@ function searchFields(d){
   const dated=text.includes('年')?normalized.replace(chineseDate,isoDate):normalized
   fields.push({kind,text,normalized,dated})
  }
- add('标题',d.title);add('日期',displayDate(d));add('日期',d.date)
+ add(ui('标题','Title'),d.title);add(ui('日期','Date'),displayDate(d));add(ui('日期','Date'),d.date)
  // Plain paragraphs need no Markdown parser or detached DOM.
  if(!/[^\p{L}\p{N} ，。！？、：；“”‘’（）\n]/u.test(d.body)){
-  for(const line of d.body.split('\n'))add('正文',line)
+  for(const line of d.body.split('\n'))add(ui('正文','Text'),line)
  }else{
   const fragment=document.createElement('div')
   fragment.innerHTML=renderBody(d.body)
-  textRuns(fragment,text=>add('正文',text))
+  textRuns(fragment,text=>add(ui('正文','Text'),text))
   for(const a of fragment.querySelectorAll('a[href]')){
    const href=a.getAttribute('href')
-   if(/^https?:/i.test(href))add('链接',href)
+   if(/^https?:/i.test(href))add(ui('链接','Link'),href)
   }
  }
  searchCache.set(d,fields)
@@ -231,7 +232,7 @@ function searchHit(d,term){
  for(const word of words){
   const field=fields.find(f=>f.normalized.includes(word)||f.dated.includes(word))
   if(!field){hit=null;break}
-  if(!hit||hit.kind==='标题')hit={...field,word}
+  if(!hit||hit.kind===ui('标题','Title'))hit={...field,word}
  }
  hits.set(d,hit)
  return hit
@@ -250,7 +251,7 @@ function setResultMode(on){
  q.removeAttribute('aria-activedescendant')
  if(on){
   list.setAttribute('role','listbox')
-  list.setAttribute('aria-label','搜索结果')
+  list.setAttribute('aria-label',ui('搜索结果','Search results'))
  }else{
   list.removeAttribute('role')
   list.removeAttribute('aria-label')
@@ -261,10 +262,10 @@ function results(a,term,view){
  resultIndex=0
  if(!a.length){
   const other=docs.filter(d=>d.tab!==tab&&searchHit(d,term)).length
-  const name=tab?'日记':'札记'
-  const label=other?'查看'+name+'中的 '+other+' 条结果':'清除搜索'
-  list.innerHTML='<div class="empty no-hits" role="status">'+(other?(tab?'札记':'日记')+'中':'')+
-   '未找到 <mark>'+esc(q.value.trim())+'</mark>'+btn(other?'tab:'+(1-tab):'clearSearch',label)+'</div>'
+  const name=tab?ui('日记','Journal'):ui('札记','Notes')
+  const label=other?english?'Show '+other+' in '+name:'查看'+name+'中的 '+other+' 条结果':ui('清除搜索','Clear search')
+  list.innerHTML='<div class="empty no-hits" role="status">'+(other&&!english?(tab?ui('札记','Notes'):ui('日记','Journal'))+'中':'')+
+   ui('未找到 ','No matches for ')+'<mark>'+esc(q.value.trim())+'</mark>'+btn(other?'tab:'+(1-tab):'clearSearch',label)+'</div>'
  }else{
   const words=searchTerms(term)
   if(view?.key)resultIndex=Math.max(0,a.findIndex(d=>'read:'+d.i===view.key))
@@ -272,7 +273,7 @@ function results(a,term,view){
    const hit=searchHit(d,term)
    const [i,end]=occurrences(hit.text,[hit.word]).next().value||[0,hit.word.length]
    const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),end+32)+(end+32<hit.text.length?'…':'')
-   const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+markedText(excerpt,words)+'</small>'
+   const description=hit.kind===ui('标题','Title')?'':'<small>'+(hit.kind===ui('正文','Text')?'':hit.kind+' · ')+markedText(excerpt,words)+'</small>'
    const current=d===cur?' aria-current="page"':''
    return '<button id="result-'+d.i+'" data-act="read:'+d.i+'" class="row result" role="option" tabindex="-1" aria-selected="false"'+current+'><span>'+markedText(d.title,words)+'</span>'+description+'</button>'
   }).join('')

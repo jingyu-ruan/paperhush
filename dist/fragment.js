@@ -3,7 +3,7 @@
  const dice=$('nav [data-act=random]')
  const sheet=document.createElement('dialog')
  sheet.id='fragment'
- sheet.setAttribute('aria-label','随机一句')
+ sheet.setAttribute('aria-label',ui('随机一句','Random line'))
  sheet.innerHTML='<div aria-live="polite" aria-atomic="true"><p class="sentence"></p><button type="button" class="credit"><time></time><span></span></button></div>'
  document.body.append(sheet)
  const line=sheet.querySelector('.sentence'), source=sheet.querySelector('.credit')
@@ -19,7 +19,7 @@
   sheet.showModal()
   fitFragment()
  }
- const segmenter=new Intl.Segmenter('zh',{granularity:'sentence'})
+ const segmenter=new Intl.Segmenter(english?'en':'zh',{granularity:'sentence'})
  const cache=new WeakMap()
  function sentences(d){
   if(cache.has(d))return cache.get(d)
@@ -32,7 +32,7 @@
    for(const {segment,index:offset} of segmenter.segment(p.textContent)){
     const text=segment.trim()
     if(text.length<5||text.length>96||/https?:|www\.|[\n#`]|\[\^/i.test(text))continue
-    if(!/[。！？!?…][”’）】」』]*$/u.test(text)||!/[\p{L}]/u.test(text))continue
+    if(!/[。！？!?….][”’）】」』]*$/u.test(text)||!/[\p{L}]/u.test(text))continue
     if(['“”','（）','‘’'].some(([a,b])=>text.includes(a)!==text.includes(b)))continue
     items.push({d,index,text,offset:offset+segment.indexOf(text)})
    }
@@ -80,7 +80,7 @@
   source.firstChild.dateTime=d.date
   source.firstChild.textContent=d.date.replaceAll('-','/')
   source.lastChild.textContent=d.title
-  source.setAttribute('aria-label','阅读原文 '+d.date+' '+d.title)
+  source.setAttribute('aria-label',ui('阅读原文 ','Read entry ')+d.date+' '+d.title)
   if(!reduced.matches)sheet.firstChild.animate([{opacity:0,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:250,delay:pos===0?110:0,fill:'backwards',easing:'ease-out'})
   return true
  }

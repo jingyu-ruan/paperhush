@@ -22,7 +22,7 @@ window.addEventListener('hashchange',()=>{
  else if(cur)history.replaceState(null,'',route(cur))
 })
 
-const orders={group:'主题',created:'创建时间',title:'标题',recent:'最近阅读'}
+const orders={group:ui('主题','Topic'),created:ui('创建时间','Created'),title:ui('标题','Title'),recent:ui('最近阅读','Last read')}
 let order=stored('memoOrder')||'group'
 if(!Object.hasOwn(orders,order))order='group'
 // Freeze MRU order for this visit so reading the next note never reorders the queue.
@@ -40,7 +40,7 @@ function sequence(kind){
 function sortedMemos(){
  if(order==='recent'&&!recentSnapshot)recentSnapshot=recent.slice()
  const rank=new Map((recentSnapshot||recent).map((path,i)=>[path,i]))
- const title=(a,b)=>a.title.localeCompare(b.title,'zh-CN',{numeric:true})
+ const title=(a,b)=>a.title.localeCompare(b.title,document.documentElement.lang,{numeric:true})
  return docs.filter(x=>x.tab).sort((a,b)=>{
   if(order==='recent')return ((rank.get(a.path)??Infinity)-(rank.get(b.path)??Infinity))||title(a,b)
   if(order==='created')return (Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0)||title(a,b)
@@ -48,12 +48,12 @@ function sortedMemos(){
  })
 }
 function sortPanel(){
- dialog('排序',Object.entries(orders).map(([k,t])=>btn('order:'+k,t,'order'+(order===k?' selected':''))).join(''))
+ dialog(ui('排序','Sort'),Object.entries(orders).map(([k,t])=>btn('order:'+k,t,'order'+(order===k?' selected':''))).join(''))
  box.querySelectorAll('.order').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('selected')))
 }
 function contextButton(){
  const b=nav.querySelector('[data-act=calendar]')
- const label=tab?'排序':'日历'
+ const label=tab?ui('排序','Sort'):ui('日历','Calendar')
  if(b.getAttribute('aria-label')===label)return
  b.setAttribute('aria-label',label)
  b.innerHTML=(tab?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 6h12M3 12h8M3 18h4M18 6v14m-4-4 4 4 4-4"/></svg>':svg('CalendarDays',18))+'<span>'+label+'</span>'
@@ -79,7 +79,7 @@ function centerRow(active,smooth){
 
 const finder=document.createElement('div')
 finder.id='matches';finder.hidden=true
-finder.innerHTML='<output aria-live="polite"></output>'+btn('previousMatch',svg('ChevronLeft',16),'','上一处')+btn('nextMatch',svg('ChevronRight',16),'','下一处')+btn('clearMatches',svg('X',15),'','清除高亮')
+finder.innerHTML='<output aria-live="polite"></output>'+btn('previousMatch',svg('ChevronLeft',16),'',ui('上一处','Previous match'))+btn('nextMatch',svg('ChevronRight',16),'',ui('下一处','Next match'))+btn('clearMatches',svg('X',15),'',ui('清除高亮','Clear highlights'))
 body.append(finder)
 let matches=[],cursor=-1
 function clearMatches(){
@@ -96,7 +96,7 @@ function findInArticle(term){
   const href=a.getAttribute('href')
   if(!/^https?:/i.test(href)||!words.some(w=>href.toLowerCase().includes(w)&&!a.textContent.toLowerCase().includes(w)))continue
   const url=document.createElement('span')
-  url.className='matched-url';url.textContent='链接 · '+href
+  url.className='matched-url';url.textContent=ui('链接 · ','Link · ')+href
   a.after(url)
  }
  const date=$('.meta > span')
@@ -285,6 +285,6 @@ function missingLink(e){
   notice=document.createElement('div');notice.id='missingLink'
   notice.setAttribute('role','status');body.append(notice)
  }
- notice.textContent='暂时找不到链接的目标';notice.hidden=false
+ notice.textContent=ui('暂时找不到链接的目标','Link target unavailable');notice.hidden=false
  clearTimeout(missingTimer);missingTimer=setTimeout(()=>notice.hidden=true,2400)
 }

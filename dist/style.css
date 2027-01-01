@@ -423,3 +423,12 @@ dialog[data-panel=calendar]:has(.day-fold)::-webkit-scrollbar{display:none}
 #photo-viewer div{max-width:40em;overflow:auto;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
 #photo-viewer button{position:absolute;right:8px;top:4px;width:44px;height:44px;color:white}
 #photo-viewer button:hover{background:#ffffff18}
+
+.controls .language{font:inherit;color:var(--mute);min-height:var(--hit);justify-content:center;width:100%}
+.controls .language:hover{background:var(--tint);color:var(--ink)}
+@container (min-width:276px){
+ html:lang(en) .field{grid-template-columns:56px minmax(0,1fr) 46px}
+}
+@media(max-width:760px),(pointer:coarse){
+ html:lang(en) nav button span{display:none}
+}

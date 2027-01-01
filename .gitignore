@@ -13,3 +13,4 @@ notes/
 .openai/
 node_modules/
 .reader-import-*/
+_site/

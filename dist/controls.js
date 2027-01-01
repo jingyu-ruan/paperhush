@@ -3,29 +3,30 @@ const nav=$('nav')
 $('#search kbd').textContent=shortcutLabel('K')
 q.setAttribute('aria-keyshortcuts',shortcutAria('K'))
 const specs={
- size:['字号',...sizeLimits,1,[14,18,22,26]],
- weight:['字重',300,600,1,[300,400,500,600]],
- leading:['行高',1.5,2.3,.01,[1.5,1.75,1.95,2.3]],
- measure:['行宽',28,46,1,[28,34,39,46]]
+ size:[ui('字号','Size'),...sizeLimits,1,[14,18,22,26]],
+ weight:[ui('字重','Weight'),300,600,1,[300,400,500,600]],
+ leading:[ui('行高','Leading'),1.5,2.3,.01,[1.5,1.75,1.95,2.3]],
+ measure:[ui('行宽','Width'),28,46,1,[28,34,39,46]]
 }
 function field(k){
  const [label,min,max,step,points]=specs[k]
  const val=prefs[k]
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
- const track='<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',(k==='measure'?'行宽约 '+n+' 字':label+' '+n)).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
- const name=k==='leading'?btn('autoLeading',label,'automatic','自动行高'):'<span>'+label+'</span>'
+ const track='<div class="track"><input aria-label="'+label+ui('滑块',' slider')+'" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',(k==='measure'?ui('行宽约 ','Width: about ')+n+ui(' 字',' CJK characters'):label+' '+n)).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
+ const name=k==='leading'?btn('autoLeading',label,'automatic',ui('自动行高','Auto line height')):'<span>'+label+'</span>'
  return '<div data-field="'+k+'" class="field">'+name+track+input+'</div>'
 }
 function showLeadingMode(){
  const button=box.querySelector('.automatic')
  button.setAttribute('aria-pressed',prefs.autoLeading)
- button.title=prefs.autoLeading?'自动行高 · 点击切换为手动':'手动行高 · 点击恢复自动'
+ button.title=prefs.autoLeading?ui('自动行高 · 点击切换为手动','Automatic line height · Set manually'):ui('手动行高 · 点击恢复自动','Manual line height · Restore automatic')
 }
 function settings(){
  const colors=themes.map((t,i)=>btn('theme:'+i,'<i style="background:linear-gradient(135deg,'+t[1]+' 50%,'+t[5]+' 50%)"></i>','palette '+(prefs.theme===i?'chosen':''),t[0])).join('')
- const type=['白描','工笔'].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
+ const type=[ui('白描','Sans'),ui('工笔','Serif')].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
  const keys=['size','weight','leading','measure']
- dialog('阅读设置','<section class="controls"><div class="colors">'+colors+'</div><div class="opts">'+type+'</div>'+keys.map(field).join('')+'</section>')
+ dialog(ui('阅读设置','Reading settings'),'<section class="controls"><div class="colors">'+colors+'</div><div class="opts">'+type+'</div>'+keys.map(field).join('')+btn('language',ui('English','简体中文'),'language')+'</section>')
+ box.querySelector('.language').disabled=paperEdit.active
  refreshSettings()
 }
 function refreshSettings(){
@@ -47,9 +48,9 @@ function paint(k){
  cancelAnimationFrame(range.frame)
  range.value=val
  if(k==='measure'){
-  const length='约 '+val+' 字'
+  const length=ui('约 ','About ')+val+ui(' 字',' CJK characters')
   range.setAttribute('aria-valuetext',length)
-  number.setAttribute('aria-description','每行约可容纳的汉字数')
+  number.setAttribute('aria-description',ui('每行约可容纳的汉字数','Approximate Chinese characters per line'))
  }
  range.style.setProperty('--fill',100*(val-range.min)/(range.max-range.min)+'%')
  row.querySelectorAll('.ticks button').forEach(b=>{
@@ -133,7 +134,7 @@ nav.onpointerover=e=>{
  nav.style.setProperty('--w',b.offsetWidth+'px')
 }
 const note=document.createElement('div')
-note.id='previewNote';note.hidden=true;note.setAttribute('aria-label','脚注');note.setAttribute('role','region')
+note.id='previewNote';note.hidden=true;note.setAttribute('aria-label',ui('脚注','Footnote'));note.setAttribute('role','region')
 body.append(note)
 let hideTimer,showTimer,noteLink
 function hideNote(){

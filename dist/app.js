@@ -9,12 +9,12 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const svg=(n,w=18)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[n]+'</svg>'
 const btn=(a,t,c='',label='')=>'<button data-act="'+esc(a)+'" class="'+c+'" '+(label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':'')+'>'+t+'</button>'
 const icon=(a,n,t,c='')=>btn(a,n==='Aa'?'<b>Aa</b>':svg(n,20),'icon '+c,t)
-const topics={ai:'AI 与个人工具',career:'职业发展',frontend:'前端与设计',life:'生活与写作',thinking:'个人思考',investing:'投资与经济','data-science':'实验与因果推断','machine-learning':'机器学习'}
+const topics={ai:ui('AI 与个人工具','AI & tools'),career:ui('职业发展','Career'),frontend:ui('前端与设计','Web & design'),life:ui('生活与写作','Life & writing'),thinking:ui('个人思考','Reflections'),investing:ui('投资与经济','Finance'),'data-science':ui('实验与因果推断','Experiments & causality'),'machine-learning':ui('机器学习','Machine learning')}
 const themes=[
- ['素笺','#fcfbf7','#f3f1eb','#302e29','#736f65','#956921','#fff'],
- ['青瓷','var(--sand-1)','var(--sand-3)','var(--sand-12)','var(--sand-11)','#516783','#fff'],
- ['竹简','#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
- ['描金','#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
+ [ui('素笺','Paper'),'#fcfbf7','#f3f1eb','#302e29','#736f65','#956921','#fff'],
+ [ui('青瓷','Celadon'),'var(--sand-1)','var(--sand-3)','var(--sand-12)','var(--sand-11)','#516783','#fff'],
+ [ui('竹简','Bamboo'),'#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
+ [ui('描金','Gilt'),'#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
 const fonts=['InterReader,ReaderSans,ExtraSans,var(--ui)','LoraReader,ReaderSerif,ExtraSerif,var(--song)']
 const sizeLimits=[12,26]
 const initialPrefs={theme:0,size:18,font:0,bg:0,autoLeading:true,leading:1.85,measure:39,weight:400}
@@ -121,13 +121,13 @@ function preparePictures(root,d){
   const control=document.createElement(linked?'span':'button')
   control.className='photo-open'
   if(!linked){
-   control.setAttribute('aria-label','放大查看'+(img.alt||caption?.textContent||'图片'))
+   control.setAttribute('aria-label',ui('放大查看','Enlarge ')+(img.alt||caption?.textContent||ui('图片','image')))
    control.onclick=()=>showPicture(img,caption?.textContent)
   }
   control.append(img);holder.prepend(control)
   function fail(){
    const message=document.createElement('span')
-   message.className='photo-error';message.textContent='图片暂不可用'
+   message.className='photo-error';message.textContent=ui('图片暂不可用','Image unavailable')
    control.replaceWith(message)
   }
   img.onload=()=>{
@@ -143,10 +143,10 @@ function showPicture(image,caption){
  if(!image.naturalWidth)return
  const viewer=document.createElement('dialog'),img=image.cloneNode()
  img.removeAttribute('style')
- viewer.id='photo-viewer';viewer.setAttribute('aria-label',caption||img.alt||'大图')
+ viewer.id='photo-viewer';viewer.setAttribute('aria-label',caption||img.alt||ui('大图','Full image'))
  img.loading='eager'
  const close=document.createElement('button')
- close.setAttribute('aria-label','关闭大图')
+ close.setAttribute('aria-label',ui('关闭大图','Close image'))
  close.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M6 18 18 6"/></svg>'
  viewer.append(img,close)
  if(caption){
@@ -188,7 +188,7 @@ function row(d){
  const html=btn('read:'+d.i,(d.tab?'':'<time>'+esc(d.date.slice(5).replace('-','/'))+'</time>')+'<span>'+esc(d.title)+'</span>','row '+(cur===d?'active':''),d.title)
  return cur===d?html.replace('<button','<button aria-current="page"'):html
 }
-function rows(a){return a.map(row).join('')||'<div class="empty">暂无记录</div>'}
+function rows(a){return a.map(row).join('')||'<div class="empty">'+ui('暂无记录','Nothing here yet')+'</div>'}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const ease='cubic-bezier(.32,.72,0,1)'
 function motion(el,frames,duration=220){
@@ -265,7 +265,7 @@ function sidebar(locate=false,smooth=false){
   if(cur&&$('footer')&&(changed||prev!==tab))refreshFooter()
   const tabs=$('#tabs')
   tabs.style.setProperty('--index',tab)
-  if(!tabs.children.length)tabs.innerHTML=['日记','札记'].map((x,i)=>btn('tab:'+i,x)).join('')
+  if(!tabs.children.length)tabs.innerHTML=[ui('日记','Journal'),ui('札记','Notes')].map((x,i)=>btn('tab:'+i,x)).join('')
   Array.from(tabs.children).forEach((b,i)=>{
    b.classList.toggle('chosen',i===tab);b.setAttribute('aria-pressed',i===tab)
   })
@@ -281,7 +281,7 @@ function sidebar(locate=false,smooth=false){
   const groups=new Map()
   for(const d of sequence(tab)){if(!groups.has(d.group))groups.set(d.group,[]);groups.get(d.group).push(d)}
   state.opened??=new Set([tab===cur.tab?cur.group:groups.keys().next().value])
-  reconcile(list,[...groups].map(([k,v])=>'<details data-key="'+esc(k)+'" '+(state.opened.has(k)?'open':'')+'><summary>'+svg('ChevronDown',15)+esc(tab?k:k.replace('-',' 年 ')+' 月')+'<small>'+v.length+'</small></summary><div class="fold"><div>'+rows(v)+'</div></div></details>').join(''))
+  reconcile(list,[...groups].map(([k,v])=>'<details data-key="'+esc(k)+'" '+(state.opened.has(k)?'open':'')+'><summary>'+svg('ChevronDown',15)+esc(tab?k:english?englishDate(k+'-01',{year:'numeric',month:'long'}):k.replace('-',' 年 ')+' 月')+'<small>'+v.length+'</small></summary><div class="fold"><div>'+rows(v)+'</div></div></details>').join(''))
   list.scrollTop=state.top
   }
   if(prev>=0&&prev!==tab)reveal(list,20*(tab-prev))
@@ -297,7 +297,7 @@ function sidebar(locate=false,smooth=false){
  if(!query&&locate&&active)centerRow(active,smooth)
 }
 function head(){
- $('header').innerHTML=icon('side','PanelLeft','目录')+paperEdit.tools(cur)+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
+ $('header').innerHTML=icon('side','PanelLeft',ui('目录','Contents'))+paperEdit.tools(cur)+icon('star','Bookmark',stars.includes(cur.path)?ui('取消收藏','Remove bookmark'):ui('收藏','Bookmark'),stars.includes(cur.path)?'marked':'')+icon('style','Aa',ui('阅读设置','Reading settings'))
  syncSide()
 }
 function refreshFooter(){
@@ -342,9 +342,9 @@ function read(d,keep=false,source){
  header.classList.remove('quiet')
  header.querySelectorAll('button,[data-shortcut]').forEach(tip)
  let date=displayDate(d)
- let weekday=d.date&&!d.tab?'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
- $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,'0 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
- $('.meta > span:last-child').textContent=visibleCount($('.prose'))+' 字'
+ let weekday=d.date&&!d.tab?english?englishDate(d.date,{weekday:'long'}):'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
+ $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,'0'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
+ $('.meta > span:last-child').textContent=visibleCount($('.prose'))+ui(' 字',' words')
  preparePictures($('.prose'),d)
  composeArticle(d.tab,!!term)
  if(term){
@@ -465,7 +465,7 @@ function dialog(title,html,dir=0){
 function anniversaryRows(all,now){
  const suffix='-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')
  const past=all.filter(d=>!d.tab&&d.date.endsWith(suffix)&&Number(d.date.slice(0,4))<now.getFullYear()).sort((a,b)=>b.date.localeCompare(a.date))
- return !past.length?'':'<section class="collection anniversary"><h2>往年今日</h2>'+past.map(d=>btn('read:'+d.i,'<time>'+d.date.slice(0,4)+'</time><span>'+esc(d.title)+'</span>','row',d.date+' '+d.title)).join('')+'</section>'
+ return !past.length?'':'<section class="collection anniversary"><h2>'+ui('往年今日','On this day')+'</h2>'+past.map(d=>btn('read:'+d.i,'<time>'+d.date.slice(0,4)+'</time><span>'+esc(d.title)+'</span>','row',d.date+' '+d.title)).join('')+'</section>'
 }
 const monthKey=(y,m)=>y+'-'+String(m).padStart(2,'0')
 let dayList=''
@@ -480,31 +480,31 @@ function calendar(dir=0){
   entries.get(d.date).push(d)
  }
  const select=(name,label,value,first,last)=>
-  '<div class="period-part"><button data-period="'+name+'" data-first="'+first+'" data-last="'+last+'" aria-label="'+value+label+'" aria-haspopup="listbox" aria-expanded="false">'+value+'</button></div><span>'+label+'</span>'
+  '<div class="period-part"><button data-period="'+name+'" data-first="'+first+'" data-last="'+last+'" aria-label="'+(english?name+' '+value:value+label)+'" aria-haspopup="listbox" aria-expanded="false">'+value+'</button></div><span>'+label+'</span>'
  const prev=m===1?monthKey(y-1,12):monthKey(y,m-1)
  const next=m===12?monthKey(y+1,1):monthKey(y,m+1)
- let h='<div class="bar month">'+(prev<'1000-01'?'<span></span>':icon('month:'+prev,'ChevronLeft','上月'))+
-  '<div class="period">'+select('year','年',y,Math.max(1000,Math.min(...years)-10),Math.min(9999,Math.max(...years)+10))+select('month','月',m,1,12)+'</div>'+
-  (next>'9999-12'?'<span></span>':icon('month:'+next,'ChevronRight','下月'))+'</div>'
- h+='<div class="grid">'+[...'一二三四五六日'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7)
+ let h='<div class="bar month">'+(prev<'1000-01'?'<span></span>':icon('month:'+prev,'ChevronLeft',ui('上月','Previous month')))+
+  '<div class="period">'+select('year',ui('年',' / '),y,Math.max(1000,Math.min(...years)-10),Math.min(9999,Math.max(...years)+10))+select('month',ui('月',''),m,1,12)+'</div>'+
+  (next>'9999-12'?'<span></span>':icon('month:'+next,'ChevronRight',ui('下月','Next month')))+'</div>'
+ h+='<div class="grid">'+(english?'Mo Tu We Th Fr Sa Su'.split(' '):[...'一二三四五六日']).map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7)
  for(let k=1;k<=new Date(y,m,0).getDate();k++){
   const date=month+'-'+String(k).padStart(2,'0'),items=entries.get(date)||[]
   const today=y===now.getFullYear()&&m===now.getMonth()+1&&k===now.getDate()?'today':''
   const cls=today+(items.includes(cur)?' chosen':'')
   const cell=' data-date="'+date+'"'
   if(items.length>1){
-   h+=btn('day:'+date,k,cls+' multiple',date+'，'+items.length+' 篇').replace('<button','<button'+cell+' aria-expanded="'+(dayList===date)+'"')
+   h+=btn('day:'+date,k,cls+' multiple',date+ui('，',', ')+items.length+ui(' 篇',' entries')).replace('<button','<button'+cell+' aria-expanded="'+(dayList===date)+'"')
   }else if(items.length){
-   h+=btn('read:'+items[0].i,k,cls,items[0].title).replace('<button','<button'+cell).replace('aria-label="','aria-label="'+date+'，')
+   h+=btn('read:'+items[0].i,k,cls,items[0].title).replace('<button','<button'+cell).replace('aria-label="','aria-label="'+date+ui('，',', '))
   }else{
    // Empty days keep week geometry for arrow keys without adding Tab stops.
-   h+='<small'+cell+' class="'+today+'" tabindex="-1" role="button" aria-disabled="true" aria-label="'+date+'，无文章">'+k+'</small>'
+   h+='<small'+cell+' class="'+today+'" tabindex="-1" role="button" aria-disabled="true" aria-label="'+date+ui('，无文章',', no entries')+'">'+k+'</small>'
   }
  }
  const choices=entries.get(dayList)
  if(!choices||choices.length<2)dayList=''
  const list='<div class="day-fold"'+(dayList?' data-open':' inert')+'><div>'+(dayList?dayRows(choices):'')+'</div></div>'
- dialog('日历',h+'</div>'+list+anniversaryRows(docs,now),dir)
+ dialog(ui('日历','Calendar'),h+'</div>'+list+anniversaryRows(docs,now),dir)
 }
 function dayRows(items){
  return '<div class="day-list">'+items.map(d=>btn('read:'+d.i,'<span>'+esc(d.title)+'</span>','row'+(d===cur?' active':''),d.title)).join('')+'</div>'
@@ -558,7 +558,7 @@ function openPeriod(trigger){
  const menu=document.createElement('div')
  menu.className='period-menu'
  menu.setAttribute('role','listbox')
- menu.setAttribute('aria-label',trigger.dataset.period==='year'?'年份':'月份')
+ menu.setAttribute('aria-label',trigger.dataset.period==='year'?ui('年份','Year'):ui('月份','Month'))
  for(let n=+trigger.dataset.first;n<=+trigger.dataset.last;n++){
   const option=document.createElement('button')
   option.setAttribute('role','option')
@@ -681,7 +681,7 @@ function paintStars(){
  if(!cur)return
  const b=$('header [data-act=star]'),marked=stars.includes(cur.path)
  b.classList.toggle('marked',marked)
- b.setAttribute('aria-label',marked?'取消收藏':'收藏')
+ b.setAttribute('aria-label',marked?ui('取消收藏','Remove bookmark'):ui('收藏','Bookmark'))
  if(box.open&&box.dataset.panel==='stars'){
   const y=box.scrollTop
   showCollection();box.scrollTop=y
@@ -702,7 +702,7 @@ window.addEventListener('storage',e=>{
  if(!e.key||e.key==='paperStars'||e.key.startsWith(starPrefix))refreshStars()
  if(!e.key||e.key==='paperRecent'){
   recent=paths('paperRecent')
-  if(box.open&&box.dataset.panel==='recent')dialog('历史',rows(lookup(recent)))
+  if(box.open&&box.dataset.panel==='recent')dialog(ui('历史','History'),rows(lookup(recent)))
  }
  if(!e.key||e.key==='paperPrefs'){
   const anchor=position()
@@ -716,8 +716,8 @@ function showCollection(){
  const featured=docs.filter(d=>d.featured&&!stars.includes(d.path))
  const section=(name,items,empty)=>'<section class="collection"><h2>'+name+'<small>'+items.length+'</small></h2>'+
   (items.length?rows(items):'<p>'+empty+'</p>')+'</section>'
- dialog('收藏与精选',section('我的收藏',savedDocs,'用文首书签收藏文章')+
-  section('精选文章',featured,docs.some(d=>d.featured)?'已全部收藏':'暂无精选'))
+ dialog(ui('收藏与精选','Bookmarks & picks'),section(ui('我的收藏','Bookmarks'),savedDocs,ui('用文首书签收藏文章','Use the bookmark at the top of an entry.'))+
+  section(ui('精选文章','Picks'),featured,docs.some(d=>d.featured)?ui('已全部收藏','All picks bookmarked'):ui('暂无精选','No picks yet')))
 }
 function action(act,source,hover=false){
  let [a,v]=act.split(':')
@@ -738,15 +738,16 @@ function action(act,source,hover=false){
  switch(a){
  case 'read':pool=[];read(docs.find(d=>d.i===+v),false,source);break
  case 'close':dismissPanel();break
+ case 'language':switchLanguage();break
  case 'side':toggle();break
  case 'edit':paperEdit.toggle();break
  case 'tab':if(tab===+v)return;tab=+v;pool=[];sidebar();break
  case 'random':random();break
  case 'stars':showCollection();break
- case 'recent':dialog('历史',rows(lookup(recent)));break
+ case 'recent':dialog(ui('历史','History'),rows(lookup(recent)));break
  case 'star':changeStar(cur.path)
  motion(source.firstElementChild,[{scale:1},{scale:1.13},{scale:1}],180);break
- case 'calendar':if(tab)sortPanel();else{dayList='';month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog('日历',rows([]))}break
+ case 'calendar':if(tab)sortPanel();else{dayList='';month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog(ui('日历','Calendar'),rows([]))}break
  case 'order':
   order=v;recentSnapshot=null;store('memoOrder',v)
   dismissPanel();renderedDocs=null;sidebar();list.scrollTop=0
@@ -766,7 +767,7 @@ function action(act,source,hover=false){
  case 'retry':sync()
  }
 }
-$('nav').innerHTML=[['random','Dices','随机'],['stars','Star','精选'],['calendar','CalendarDays','日历'],['recent','History','历史']].map(([a,n,t])=>btn(a,svg(n,18)+'<span>'+t+'</span>','',a==='stars'?'收藏与精选':t).replace(/ title="[^"]*"/,'')).join('')
+$('nav').innerHTML=[['random','Dices',ui('随机','Random')],['stars','Star',ui('精选','Picks')],['calendar','CalendarDays',ui('日历','Calendar')],['recent','History',ui('历史','History')]].map(([a,n,t])=>btn(a,svg(n,18)+'<span>'+t+'</span>','',a==='stars'?ui('收藏与精选','Bookmarks & picks'):t).replace(/ title="[^"]*"/,'')).join('')
 $('#search').insertAdjacentHTML('afterbegin',svg('Search',16))
 const clearQuery=$('#clearQuery')
 clearQuery.innerHTML=svg('X',16)
@@ -801,7 +802,7 @@ function updateIndex(next){
   const y=box.scrollTop
   switch(box.dataset.panel){
    case 'stars':showCollection();break
-   case 'recent':dialog('历史',rows(lookup(recent)));break
+   case 'recent':dialog(ui('历史','History'),rows(lookup(recent)));break
    case 'calendar':if(!tab&&month)calendar();break
   }
   box.scrollTop=y
@@ -820,7 +821,7 @@ async function sync(){
  let next=JSON.parse(s).sort((a,b)=>a.path.startsWith('entries/')&&b.path.startsWith('entries/')?b.path.localeCompare(a.path):a.path.localeCompare(b.path)).map(parse)
  if(!next.length)throw Error()
  updateIndex(next);raw=s
- }catch{console.error('文章索引载入失败');if(!cur)$('article').innerHTML=btn('retry','重新加载')}finally{syncing=false}
+ }catch{console.error(ui('文章索引载入失败','Could not load the library'));if(!cur)$('article').innerHTML=btn('retry',ui('重新加载','Reload'))}finally{syncing=false}
 }
 preloadReader()
 apply()

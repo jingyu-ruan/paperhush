@@ -10,12 +10,12 @@ const paperEdit=(()=>{
   let link=''
   if(/^[\w.-]+\/[\w.-]+$/.test(repo||'')){
    const path=d.path.split('/').map(encodeURIComponent).join('/')
-   link='<a class="icon original" data-shortcut="original" target="_blank" rel="noopener noreferrer" aria-label="查看原文" href="https://github.com/'+repo+'/blob/main/'+esc(path)+'">'+svg('GitHub')+'</a>'
+   link='<a class="icon original" data-shortcut="original" target="_blank" rel="noopener noreferrer" aria-label="'+ui('查看原文','View source')+'" href="https://github.com/'+repo+'/blob/main/'+esc(path)+'">'+svg('GitHub')+'</a>'
   }
   const middle='<span id="readingContext" hidden></span><div class="spacer"></div>'
   let notice=''
-  if(enabled)try{if(sessionStorage.getItem(key(d.path)))notice='有草稿'}catch{}
-  const edit='<span id="editState" role="status">'+notice+'</span><button class="icon" data-act="edit" aria-label="编辑正文">'+svg('Pencil')+'</button>'
+  if(enabled)try{if(sessionStorage.getItem(key(d.path)))notice=ui('有草稿','Draft')}catch{}
+  const edit='<span id="editState" role="status">'+notice+'</span><button class="icon" data-act="edit" aria-label="'+ui('编辑正文','Edit text')+'">'+svg('Pencil')+'</button>'
   return link+middle+(enabled?edit:'')
  }
  function refresh(){
@@ -44,10 +44,10 @@ const paperEdit=(()=>{
   const {busy,next,original,error}=session,dirty=next!==original
   cancel.hidden=!dirty
   cancel.disabled=busy
-  const label=busy?'保存中':!dirty?'完成':error?'重试':'保存'
+  const label=busy?ui('保存中','Saving'):!dirty?ui('完成','Done'):error?ui('重试','Retry'):ui('保存','Save')
   if(b.textContent===label)return
   b.textContent=label
-  b.setAttribute('aria-label',label==='保存'?'保存并退出编辑':label==='完成'?'完成编辑':label)
+  b.setAttribute('aria-label',label===ui('保存','Save')?ui('保存并退出编辑','Save and close'):label===ui('完成','Done')?ui('完成编辑','Finish editing'):label)
   b.disabled=busy
   b.dataset.tip=busy?'':shortcutLabel('Enter')
   if(busy)b.removeAttribute('aria-keyshortcuts')
@@ -104,13 +104,13 @@ const paperEdit=(()=>{
  function changed(){
   const ok=cache()
   if(session.next===session.original)session.error=false
-  if(!session.error)message(ok?'':'草稿未暂存')
+  if(!session.error)message(ok?'':ui('草稿未暂存','Draft not stored'))
   paint()
  }
  function mount(block,node,focus=false,offset=0){
   const field=document.createElement('textarea')
   field.className='editText';field.rows=1;field.spellcheck=false
-  field.setAttribute('aria-label','编辑正文段落 '+(block.index+1))
+  field.setAttribute('aria-label',ui('编辑正文段落 ','Edit paragraph ')+(block.index+1))
   field.value=block.value
   block.field=field
   const wrapper=document.createElement(node.matches('h1,h2,h3,h4,h5,h6')?node.localName:'p')
@@ -182,7 +182,7 @@ const paperEdit=(()=>{
    // Preserve rich previews until the reader chooses that block. Edit original
    // Markdown instead of trying to serialize links, tables or images from HTML.
    node.classList.add('editPreview');node.tabIndex=0
-   node.title='点击编辑此段 Markdown'
+   node.title=ui('点击编辑此段 Markdown','Edit this Markdown block')
    const activate=event=>{
     if(!session||s.busy)return
     event.preventDefault();event.stopPropagation()
@@ -200,7 +200,7 @@ const paperEdit=(()=>{
   measure.observe(root)
   if(s.restored){
    // Reparse the draft independently. The pre-edit version remains the server precondition.
-   message('已恢复草稿')
+   message(ui('已恢复草稿','Draft restored'))
   }
  }
  function begin(){
@@ -218,9 +218,9 @@ const paperEdit=(()=>{
   message('')
   const cancel=document.createElement('button')
   cancel.className='editCancel'
-  cancel.textContent='取消'
+  cancel.textContent=ui('取消','Cancel')
   cancel.dataset.tip='Esc'
-  cancel.setAttribute('aria-label','取消编辑')
+  cancel.setAttribute('aria-label',ui('取消编辑','Cancel editing'))
   cancel.setAttribute('aria-keyshortcuts','Escape')
   cancel.onclick=abandon
   $('#editState').after(cancel)
@@ -243,7 +243,7 @@ const paperEdit=(()=>{
   read(doc,true);main.scrollTop=y;restore(point)
   if(to&&to!==doc.path)read(docs.find(d=>d.path===to))
   else main.focus({preventScroll:true})
-  if(saved)message('已保存到 GitHub',true)
+  if(saved)message(ui('已保存到 GitHub','Saved to GitHub'),true)
   if(saved)raw=''
   if(!saved&&!to&&doc===cur)sync()
  }
@@ -255,16 +255,16 @@ const paperEdit=(()=>{
  function failure(status){
   session.error=true
   freeze(false)
-  message(status===409?'原文已变更':status===401?'需要写入权限':status===400?'检查正文':status===413?'正文过长':'保存失败')
+  message(status===409?ui('原文已变更','Source changed'):status===401?ui('需要写入权限','Write access required'):status===400?ui('检查正文','Check the text'):status===413?ui('正文过长','Text too long'):ui('保存失败','Save failed'))
   const state=$('#editState')
   if(status===401){
    const a=document.createElement('a');a.href='/connect';a.target='_blank';a.rel='noopener'
-   a.textContent='连接 GitHub';state.append(a)
+   a.textContent=ui('连接 GitHub','Connect GitHub');state.append(a)
   }else if(status===409){
-   const copy=document.createElement('button');copy.textContent='复制草稿'
+   const copy=document.createElement('button');copy.textContent=ui('复制草稿','Copy draft')
    copy.onclick=async()=>{
-    try{await navigator.clipboard.writeText(session.next);copy.textContent='已复制'}
-    catch{copy.textContent='复制失败'}
+    try{await navigator.clipboard.writeText(session.next);copy.textContent=ui('已复制','Copied')}
+    catch{copy.textContent=ui('复制失败','Copy failed')}
    }
    state.append(copy)
   }

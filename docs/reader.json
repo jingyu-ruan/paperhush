@@ -19,7 +19,7 @@
     "motionMs":[120,180,220,280],
     "hoverMs":{"open":260,"leave":150,"diagonal":95},
     "hitPx":[32,44],
-    "controlStops":31,
+    "controlStops":32,
     "fields":{
       "size":[12,26,1,[14,18,22,26]],
       "weight":[300,600,1,[300,400,500,600]],
