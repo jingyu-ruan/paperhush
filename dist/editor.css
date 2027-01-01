@@ -26,7 +26,7 @@ header [data-act=edit]:active svg{scale:.97}
 #leave h2{margin:0 0 20px;font:600 1rem/24px var(--ui);text-align:center}
 #leave div{display:flex;gap:12px;flex-wrap:wrap}
 #leave button{flex:1 1 5.5rem;padding:8px;min-height:40px;font:500 .875rem/20px var(--ui)}
-#leave button:focus-visible{outline-offset:1px}
+#leave button:focus-visible{outline-offset:-2px;outline-color:currentColor}
 #drop{color:color-mix(in srgb,var(--ink) 56%,#d85331)}
 #drop:hover{background:color-mix(in srgb,#d85331 8%,transparent)}
 #resume:hover,.editing header [data-act=edit]:hover{background:color-mix(in srgb,var(--gold) 17%,transparent)}

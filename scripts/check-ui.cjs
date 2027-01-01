@@ -214,6 +214,22 @@ async function check(browser, scale, mac=false) {
   await fonts('#drop')
   await fonts('#resume')
   assert.equal(await page.evaluate(() => document.activeElement.id),'resume')
+  // Keep the keyboard ring inside either action while hovering its neighbour.
+  for (const [focused,hovered] of [['resume','drop'],['drop','resume']]) {
+    await page.locator('#'+hovered).hover()
+    const [left,right] = await page.locator('#leave button').evaluateAll(buttons => buttons.map(button => {
+      const {width,height,top} = button.getBoundingClientRect()
+      return {width,height,top}
+    }))
+    assert.deepEqual(left,right)
+    const ring = await page.locator('#'+focused).evaluate(button => {
+      const style = getComputedStyle(button)
+      return {visible:button.matches(':focus-visible'),width:parseFloat(style.outlineWidth),
+        offset:parseFloat(style.outlineOffset)}
+    })
+    assert.ok(ring.visible && ring.width>0 && ring.width+ring.offset<=0,focused+' needs an inset focus ring')
+    await press(focused==='resume'?'Shift+Tab':'Tab')
+  }
   await escapeDialog(false,0)
   assert.ok(await field.evaluate(n => document.activeElement===n && n.selectionStart===3))
   assert.equal(await field.inputValue(),'修改。'+initial)
