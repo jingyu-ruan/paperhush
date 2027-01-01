@@ -112,3 +112,7 @@ npm run visual
 测试从 tests/visual.ref 指定的 Git 提交读取基准代码，用同一浏览器和公开样例渲染两版。中英文、390×844 和 1200×800、四套主题共 16 组，素笺与竹简打开设置，青瓷与描金展示正文。单个颜色通道相差超过 20 且超过 32 个像素会失败。在 visual-results 查看旧版、新版和红色差异图。确认设计变更合理后，单独更新基准为审核过的完整提交号。不要把真实截图用作基准。
 
 提交前先暂存候选文件，在干净工作树复核 git diff --cached 和公开素材。新增或替换素材时逐个检查来源、画面和元数据，再在 scripts/public-assets.json 更新对应 SHA-256。运行 python3 scripts/package.py _site 检查产物。CI 只能在推送后发现问题。
+
+### 前端版本清单
+
+运行 `python3 scripts/package.py _site` 后，核对 `reader-release.json` 的 revision 与检出的完整提交号一致。schema 1 只列出入口 HTML、脚本、样式、SVG 和字体的 SHA-256，不包含文章、示例库或设计手册。消费者应核对实际部署状态与提交内容。清单本身不证明发布身份。更改现有后端 API 协议时须同步升级适配端和清单版本。

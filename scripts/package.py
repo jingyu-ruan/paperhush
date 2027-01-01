@@ -2,6 +2,8 @@
 from pathlib import Path
 from shutil import copyfile
 import sys
+import hashlib
+import subprocess
 import json
 import re
 from audit import audit, guard
@@ -42,7 +44,20 @@ def build(target):
     (target/'design').mkdir()
     (target/'design/index.html').write_text(page,encoding='utf8')
     (target / ".nojekyll").touch()
-    expected=set(ASSETS)|{'articles.json','.nojekyll','design/index.html'}
+    # Consumers can compare releases without downloading sample content.
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    files = {
+        name: hashlib.sha256((target / name).read_bytes()).hexdigest()
+        for name in sorted(ASSETS)
+        if name == "index.html" or name.endswith((".js", ".css", ".svg", ".woff2"))
+    }
+    manifest = dict(schema=1, revision=revision, files=files)
+    (target / "reader-release.json").write_text(
+        json.dumps(manifest, sort_keys=True) + "\n", encoding="utf8"
+    )
+    expected={"reader-release.json"}|set(ASSETS)|{'articles.json','.nojekyll','design/index.html'}
     guard({p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}==expected,'extra files')
     guard((target/'articles.json').read_bytes()==(source/'example.json').read_bytes(),'sample mismatch')
 
